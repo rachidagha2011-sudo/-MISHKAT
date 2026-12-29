@@ -1,0 +1,516 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^$|^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCodeStr(code) {
+      return code is string && code.size() >= 4 && code.size() <= 20 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isStoryAdmin() {
+      return isVerifiedUser()
+        && (
+          ('admin' in request.auth.token && request.auth.token.admin == true)
+          || ('email' in request.auth.token && request.auth.token.email in ['rachidagha2011@gmail.com', 'elbritaj557@gmail.com'])
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidLocalizedMap(m) {
+      return m is map
+        && m.keys().hasAll(['ar', 'fr', 'en'])
+        && m.ar is string && m.ar.size() <= 4000
+        && m.fr is string && m.fr.size() <= 4000
+        && m.en is string && m.en.size() <= 4000;
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 1000
+        && (val == '' || val.matches('^https://.*') || val.matches('^/src/assets/.*') || val.matches('^/assets/.*'));
+    }
+
+    function isValidStory(data, storyId) {
+      return data.keys().hasAll([
+          'id', 'category', 'status', 'order', 'isProphet',
+          'symbol', 'palette', 'title', 'subtitle', 'summary',
+          'eraLabel', 'readingMinutes', 'events', 'verses',
+          'lessons', 'glossary', 'quiz', 'sources',
+          'authenticityNote', 'videoScenes', 'updatedAt', 'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'category', 'status', 'order', 'isProphet',
+          'imageUrl', 'audioUrl', 'videoUrl',
+          'symbol', 'palette', 'title', 'subtitle', 'summary',
+          'eraLabel', 'readingMinutes', 'events', 'verses',
+          'lessons', 'glossary', 'quiz', 'sources',
+          'authenticityNote', 'videoScenes', 'updatedAt', 'createdBy',
+          'nonDepictionConfirmed'
+        ])
+        && isValidId(data.id)
+        && data.id == storyId
+        && data.category in ['prophets', 'quranic_righteous', 'companions', 'scholars', 'values']
+        && data.status in ['draft', 'review', 'published']
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.isProphet is bool
+        && (!('imageUrl' in data) || isValidOptionalUrl(data.imageUrl))
+        && (!('audioUrl' in data) || isValidOptionalUrl(data.audioUrl))
+        && (!('videoUrl' in data) || isValidOptionalUrl(data.videoUrl))
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 40
+        && data.palette is map && data.palette.keys().hasAll(['bgTop', 'bgBottom', 'accent', 'glow'])
+        && isValidLocalizedMap(data.title)
+        && isValidLocalizedMap(data.subtitle)
+        && isValidLocalizedMap(data.summary)
+        && isValidLocalizedMap(data.eraLabel)
+        && isValidLocalizedMap(data.authenticityNote)
+        && data.readingMinutes is number && data.readingMinutes >= 1 && data.readingMinutes <= 120
+        && data.events is list && data.events.size() <= 30
+        && data.verses is list && data.verses.size() <= 20
+        && data.lessons is list && data.lessons.size() <= 20
+        && data.glossary is list && data.glossary.size() <= 40
+        && data.quiz is list && data.quiz.size() <= 15
+        && data.sources is list && data.sources.size() <= 25
+        && data.videoScenes is list && data.videoScenes.size() <= 12
+        && data.updatedAt is number && data.updatedAt >= 0
+        && isValidId(data.createdBy)
+        && (!('nonDepictionConfirmed' in data) || data.nonDepictionConfirmed is bool)
+        && (data.status != 'published' || !('nonDepictionConfirmed' in data) || data.nonDepictionConfirmed == true);
+    }
+
+    function isValidStoryProgress(data, storyId) {
+      return data.keys().hasAll(['storyId', 'favorite', 'completed', 'quizScore', 'quizTotal', 'updatedAt'])
+        && data.keys().hasOnly(['storyId', 'favorite', 'completed', 'quizScore', 'quizTotal', 'updatedAt'])
+        && isValidId(data.storyId)
+        && data.storyId == storyId
+        && data.favorite is bool
+        && data.completed is bool
+        && data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 50
+        && data.quizTotal is number && data.quizTotal >= 0 && data.quizTotal <= 50
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    // --- Group Membership Helpers ---
+    function isGroupMember(groupId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/familyGroups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    function isGroupOwner(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/familyGroups/$(groupId))
+        && get(/databases/$(database)/documents/familyGroups/$(groupId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'groupId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'groupId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidOptionalId(data.groupId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyGroup(data, groupId) {
+      return data.keys().hasAll(['groupId', 'name', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['groupId', 'name', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.groupId)
+        && data.groupId == groupId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidId(data.ownerId)
+        && isValidInviteCodeStr(data.inviteCode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInviteCodeDoc(data, code) {
+      return data.keys().hasAll(['code', 'groupId', 'groupName', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['code', 'groupId', 'groupName', 'ownerId', 'createdAt'])
+        && isValidInviteCodeStr(data.code)
+        && data.code == code
+        && isValidId(data.groupId)
+        && data.groupName is string && data.groupName.size() >= 2 && data.groupName.size() <= 80
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGroupMember(data, groupId, memberId) {
+      return data.keys().hasAll(['uid', 'groupId', 'displayName', 'role', 'joinedWithCode', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'groupId', 'displayName', 'role', 'joinedWithCode', 'joinedAt'])
+        && isValidId(data.uid)
+        && data.uid == memberId
+        && isValidId(data.groupId)
+        && data.groupId == groupId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['owner', 'member']
+        && isValidInviteCodeStr(data.joinedWithCode)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidRelative(data, relativeId, expectedGroupId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'groupId', 'name', 'relation', 'phone',
+          'frequencyDays', 'notes', 'lastContactAt', 'lastContactType',
+          'lastContactBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'groupId', 'name', 'relation', 'phone',
+          'frequencyDays', 'notes', 'lastContactAt', 'lastContactType',
+          'lastContactBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == relativeId
+        && isValidId(data.ownerId)
+        && isValidOptionalId(data.groupId)
+        && data.groupId == expectedGroupId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.relation is string && data.relation.size() >= 1 && data.relation.size() <= 40
+        && data.phone is string && data.phone.size() <= 30
+        && data.frequencyDays is number && data.frequencyDays >= 1 && data.frequencyDays <= 365
+        && data.notes is string && data.notes.size() <= 400
+        && data.lastContactAt is number && data.lastContactAt >= 0
+        && data.lastContactType in ['call', 'visit', 'message', 'gift', 'none']
+        && data.lastContactBy is string && data.lastContactBy.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactLog(data, logId, expectedGroupId) {
+      return data.keys().hasAll([
+          'id', 'relativeId', 'relativeName', 'ownerId', 'groupId',
+          'performedByName', 'contactType', 'note', 'contactedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'relativeId', 'relativeName', 'ownerId', 'groupId',
+          'performedByName', 'contactType', 'note', 'contactedAt', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == logId
+        && isValidId(data.relativeId)
+        && data.relativeName is string && data.relativeName.size() >= 1 && data.relativeName.size() <= 80
+        && isValidId(data.ownerId)
+        && isValidOptionalId(data.groupId)
+        && data.groupId == expectedGroupId
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 80
+        && data.contactType in ['call', 'visit', 'message', 'gift']
+        && data.note is string && data.note.size() <= 300
+        && data.contactedAt is number && data.contactedAt >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'groupId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /relatives/{relativeId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(relativeId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(relativeId)
+          && isOwner(userId)
+          && isValidRelative(incoming(), relativeId, '')
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(relativeId)
+          && isOwner(userId)
+          && isValidRelative(incoming(), relativeId, '')
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().groupId == existing().groupId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'relation', 'phone', 'frequencyDays', 'notes', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastContactAt', 'lastContactType', 'lastContactBy', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId)
+          && isValidId(relativeId)
+          && isOwner(userId);
+      }
+
+      match /contactLogs/{logId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidContactLog(incoming(), logId, '')
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+      }
+
+      match /storyProgress/{storyId} {
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow get: if isValidId(userId) && isValidId(storyId) && isOwner(userId);
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(storyId)
+          && isOwner(userId)
+          && isValidStoryProgress(incoming(), storyId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(storyId)
+          && isOwner(userId)
+          && isValidStoryProgress(incoming(), storyId);
+        allow delete: if isValidId(userId) && isValidId(storyId) && isOwner(userId);
+      }
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    match /stories/{storyId} {
+      allow list: if resource.data.status == 'published' || isStoryAdmin();
+      allow get: if isValidId(storyId) && (existing().status == 'published' || isStoryAdmin());
+      allow create: if isStoryAdmin()
+        && isValidId(storyId)
+        && isValidStory(incoming(), storyId)
+        && incoming().createdBy == request.auth.uid;
+      allow update: if isStoryAdmin()
+        && isValidId(storyId)
+        && isValidStory(incoming(), storyId);
+      allow delete: if isStoryAdmin() && isValidId(storyId);
+    }
+
+    match /inviteCodes/{code} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidInviteCodeStr(code);
+      allow create: if isVerifiedUser()
+        && isValidInviteCodeStr(code)
+        && isValidInviteCodeDoc(incoming(), code)
+        && existsAfter(/databases/$(database)/documents/familyGroups/$(incoming().groupId))
+        && getAfter(/databases/$(database)/documents/familyGroups/$(incoming().groupId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/familyGroups/$(incoming().groupId)).data.inviteCode == code
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidInviteCodeStr(code)
+        && (
+          existing().ownerId == request.auth.uid ||
+          isGroupOwner(existing().groupId)
+        );
+    }
+
+    match /familyGroups/{groupId} {
+      allow list: if false;
+      allow get: if isValidId(groupId) && isGroupMember(groupId);
+      allow create: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidFamilyGroup(incoming(), groupId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/familyGroups/$(groupId)/members/$(request.auth.uid));
+      allow update: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidFamilyGroup(incoming(), groupId)
+        && isGroupOwner(groupId)
+        && incoming().groupId == existing().groupId
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().ownerId == existing().ownerId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          ) || (
+            incoming().name == existing().name
+            && exists(/databases/$(database)/documents/familyGroups/$(groupId)/members/$(incoming().ownerId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ownerId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(groupId) && existing().ownerId == request.auth.uid;
+
+      match /members/{memberId} {
+        allow list: if isValidId(groupId)
+          && isGroupMember(groupId)
+          && resource.data.groupId == groupId;
+        allow get: if isValidId(groupId)
+          && isValidId(memberId)
+          && (isOwner(memberId) || isGroupMember(groupId));
+        allow create: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(memberId)
+          && isOwner(memberId)
+          && isValidGroupMember(incoming(), groupId, memberId)
+          && incoming().joinedAt == request.time
+          && (
+            (
+              incoming().role == 'owner'
+              && existsAfter(/databases/$(database)/documents/familyGroups/$(groupId))
+              && getAfter(/databases/$(database)/documents/familyGroups/$(groupId)).data.ownerId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/familyGroups/$(groupId)).data.inviteCode == incoming().joinedWithCode
+            ) || (
+              incoming().role == 'member'
+              && exists(/databases/$(database)/documents/inviteCodes/$(incoming().joinedWithCode))
+              && get(/databases/$(database)/documents/inviteCodes/$(incoming().joinedWithCode)).data.groupId == groupId
+            )
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(memberId)
+          && isGroupMember(groupId)
+          && isValidGroupMember(incoming(), groupId, memberId)
+          && incoming().uid == existing().uid
+          && incoming().groupId == existing().groupId
+          && incoming().joinedWithCode == existing().joinedWithCode
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            (
+              isOwner(memberId)
+              && incoming().role == existing().role
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName'])
+            ) || (
+              isGroupOwner(groupId)
+              && incoming().displayName == existing().displayName
+              && incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/familyGroups/$(groupId)).data.ownerId == memberId
+              && incoming().diff(existing()).affectedKeys().hasOnly(['role'])
+            )
+          );
+        allow delete: if isValidId(groupId)
+          && isValidId(memberId)
+          && (isOwner(memberId) || isGroupOwner(groupId));
+      }
+
+      match /relatives/{relativeId} {
+        allow list: if isValidId(groupId)
+          && isGroupMember(groupId)
+          && resource.data.groupId == groupId;
+        allow get: if isValidId(groupId)
+          && isValidId(relativeId)
+          && isGroupMember(groupId)
+          && existing().groupId == groupId;
+        allow create: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(relativeId)
+          && isGroupMember(groupId)
+          && isValidRelative(incoming(), relativeId, groupId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(relativeId)
+          && isGroupMember(groupId)
+          && isValidRelative(incoming(), relativeId, groupId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().groupId == existing().groupId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'relation', 'phone', 'frequencyDays', 'notes', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastContactAt', 'lastContactType', 'lastContactBy', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(groupId)
+          && isValidId(relativeId)
+          && isGroupMember(groupId);
+      }
+
+      match /contactLogs/{logId} {
+        allow list: if isValidId(groupId)
+          && isGroupMember(groupId)
+          && resource.data.groupId == groupId;
+        allow get: if isValidId(groupId)
+          && isValidId(logId)
+          && isGroupMember(groupId)
+          && existing().groupId == groupId;
+        allow create: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(logId)
+          && isGroupMember(groupId)
+          && isValidContactLog(incoming(), logId, groupId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(groupId)
+          && isValidId(logId)
+          && (existing().ownerId == request.auth.uid || isGroupOwner(groupId));
+      }
+    }
+  }
+}

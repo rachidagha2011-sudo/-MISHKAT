@@ -1,0 +1,6 @@
+{
+  "name": "مِشْكَاة | MISHKAT",
+  "description": "مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل. دليل إسلامي عصري لتعلّم الوضوء والصلوات الخمس، والقرآن الكريم بالتلاوة، وصحيح البخاري ومسلم، وقصص الأنبياء والصالحين.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

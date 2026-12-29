@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل</title>
+    <meta
+      name="description"
+      content="مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل. تطبيق مجاني لتعلّم الوضوء والصلوات الخمس، والقرآن الكريم بالتلاوة، وصحيح البخاري ومسلم، وقصص الأنبياء والصالحين."
+    />
+    <meta
+      name="keywords"
+      content="مشكاة, مِشْكَاة, MISHKAT, نور المعرفة, جسور التواصل, الفرائض الخمس, القرآن الكريم, تلاوة القرآن, صحيح البخاري, صحيح مسلم, قصص الأنبياء, صلة الرحم"
+    />
+    <meta name="robots" content="index, follow" />
+    <link
+      rel="canonical"
+      href="https://mishkat.ma/"
+    />
+
+    <!-- PWA & Mobile App Capabilities -->
+    <meta name="theme-color" content="#046A50" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="مِشْكَاة | MISHKAT" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- OpenGraph & Social Cards -->
+    <meta property="og:site_name" content="مِشْكَاة | MISHKAT" />
+    <meta property="og:locale" content="ar_AR" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://mishkat.ma/"
+    />
+    <meta property="og:title" content="مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل" />
+    <meta
+      property="og:description"
+      content="نور المعرفة .. جسور التواصل. تطبيق مجاني لتعلّم الوضوء والصلوات الخمس، والقرآن الكريم بالتلاوة، وصحيح البخاري ومسلم، وقصص الأنبياء والصالحين."
+    />
+    <meta
+      property="og:image"
+      content="https://mishkat.ma/pwa-512x512.png"
+    />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل" />
+    <meta
+      name="twitter:description"
+      content="نور المعرفة .. جسور التواصل. تطبيق مجاني لتعلّم الوضوء والصلوات الخمس، والقرآن الكريم بالتلاوة، وصحيح البخاري ومسلم، وقصص الأنبياء والصالحين."
+    />
+    <meta
+      name="twitter:image"
+      content="https://mishkat.ma/pwa-512x512.png"
+    />
+
+    <!-- Schema.org Structured Data for Google Search -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "مِشْكَاة | MISHKAT",
+        "alternateName": "MISHKAT",
+        "slogan": "نور المعرفة .. جسور التواصل",
+        "url": "https://mishkat.ma/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "All",
+        "inLanguage": ["ar", "fr", "en"],
+        "isAccessibleForFree": true,
+        "description": "مِشْكَاة | MISHKAT — نور المعرفة .. جسور التواصل. تطبيق مجاني لتعلّم الوضوء والصلوات الخمس، والقرآن الكريم بالتلاوة، وصحيح البخاري ومسلم، وقصص الأنبياء والصالحين.",
+        "image": "https://mishkat.ma/pwa-512x512.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var lang = localStorage.getItem('silat_lang_v1');
+          if (lang === 'fr' || lang === 'en') {
+            document.documentElement.lang = lang;
+            document.documentElement.dir = 'ltr';
+          } else {
+            document.documentElement.lang = 'ar';
+            document.documentElement.dir = 'rtl';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F8F7F4] text-stone-900 dark:bg-[#0B1210] dark:text-stone-100 antialiased selection:bg-emerald-900/15 selection:text-emerald-900 dark:selection:bg-emerald-400/20 dark:selection:text-emerald-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

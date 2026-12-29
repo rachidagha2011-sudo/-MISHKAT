@@ -1,0 +1,410 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile storing user identity and optional active family group reference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "groupId", "createdAt", "updatedAt"]
+    },
+    "FamilyGroup": {
+      "title": "FamilyGroup",
+      "description": "Shared family group allowing verified members to coordinate kinship ties and logs.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["groupId", "name", "ownerId", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Exact-key lookup record mapping a family invite code to its family group.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "groupId", "groupName", "ownerId", "createdAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Membership record inside a family group without exposing private email/phone PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joinedWithCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "groupId", "displayName", "role", "joinedWithCode", "joinedAt"]
+    },
+    "Relative": {
+      "title": "Relative",
+      "description": "Relative record with kinship tie, phone number, reminder frequency, and last contact status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "relation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "frequencyDays": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastContactAt": {
+          "type": "number"
+        },
+        "lastContactType": {
+          "type": "string",
+          "enum": ["call", "visit", "message", "gift", "none"]
+        },
+        "lastContactBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "groupId",
+        "name",
+        "relation",
+        "phone",
+        "frequencyDays",
+        "notes",
+        "lastContactAt",
+        "lastContactType",
+        "lastContactBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactLog": {
+      "title": "ContactLog",
+      "description": "Logged kinship contact event for a relative.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "relativeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "relativeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "performedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "contactType": {
+          "type": "string",
+          "enum": ["call", "visit", "message", "gift"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contactedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "relativeId",
+        "relativeName",
+        "ownerId",
+        "groupId",
+        "performedByName",
+        "contactType",
+        "note",
+        "contactedAt",
+        "createdAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Read-only admin membership marker managed server-side for stories content moderation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["uid", "role"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Multilingual story of a Prophet or Righteous figure with verified Quran/Hadith references, symbolic media, quiz, glossary, and publish review status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["prophets", "quranic_righteous", "companions", "scholars", "values"] },
+        "status": { "type": "string", "enum": ["draft", "review", "published"] },
+        "order": { "type": "number" },
+        "isProphet": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "audioUrl": { "type": "string", "maxLength": 1000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "palette": { "type": "object" },
+        "title": { "type": "object" },
+        "subtitle": { "type": "object" },
+        "summary": { "type": "object" },
+        "eraLabel": { "type": "object" },
+        "readingMinutes": { "type": "number" },
+        "events": { "type": "array" },
+        "verses": { "type": "array" },
+        "lessons": { "type": "array" },
+        "glossary": { "type": "array" },
+        "quiz": { "type": "array" },
+        "sources": { "type": "array" },
+        "authenticityNote": { "type": "object" },
+        "videoScenes": { "type": "array" },
+        "nonDepictionConfirmed": { "type": "boolean" },
+        "updatedAt": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id", "category", "status", "order", "isProphet", "symbol", "palette",
+        "title", "subtitle", "summary", "eraLabel", "readingMinutes", "events",
+        "verses", "lessons", "glossary", "quiz", "sources", "authenticityNote",
+        "videoScenes", "updatedAt", "createdBy"
+      ]
+    },
+    "StoryProgress": {
+      "title": "StoryProgress",
+      "description": "User-private favorite flag, completion status, and best quiz score for a story.",
+      "type": "object",
+      "properties": {
+        "storyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "favorite": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "quizScore": { "type": "number" },
+        "quizTotal": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["storyId", "favorite", "completed", "quizScore", "quizTotal", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles (owner-only read/write)."
+    },
+    "/users/{userId}/relatives/{relativeId}": {
+      "schema": { "$ref": "#/entities/Relative" },
+      "description": "Personal relatives synced for an authenticated user without a family group."
+    },
+    "/users/{userId}/contactLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ContactLog" },
+      "description": "Personal kinship contact logs for an authenticated user."
+    },
+    "/familyGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/FamilyGroup" },
+      "description": "Shared family group metadata."
+    },
+    "/familyGroups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Members of a family group."
+    },
+    "/familyGroups/{groupId}/relatives/{relativeId}": {
+      "schema": { "$ref": "#/entities/Relative" },
+      "description": "Shared relatives belonging to a family group."
+    },
+    "/familyGroups/{groupId}/contactLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ContactLog" },
+      "description": "Shared kinship contact logs within a family group."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Exact-key invite code lookup records for joining a family group."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Owner-readable admin role marker for stories moderation."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Publicly readable published stories; draft/review and writes restricted to verified admins."
+    },
+    "/users/{userId}/storyProgress/{storyId}": {
+      "schema": { "$ref": "#/entities/StoryProgress" },
+      "description": "Private user favorites, completion state, and quiz scores for stories."
+    }
+  }
+}
