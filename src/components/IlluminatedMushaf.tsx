@@ -126,6 +126,7 @@ export const IlluminatedMushaf: React.FC<IlluminatedMushafProps> = ({
                 <span
                   role="button"
                   tabIndex={0}
+                  data-ayah-number={ayah.number}
                   onClick={() => onSelectAyah(ayah)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

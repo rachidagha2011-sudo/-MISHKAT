@@ -30,6 +30,7 @@ import { formatTemplate } from '../i18n/translations';
 import { HadithJourneysMapView } from './HadithJourneysMapView';
 import { IlluminatedIslamicFrame } from './IlluminatedIslamicFrame';
 import { IlluminatedMushaf, MushafAyah, toArabicIndic } from './IlluminatedMushaf';
+import { QuranSearchBar } from './QuranSearchBar';
 import { SahihLibraryView } from './SahihLibraryView';
 
 interface SurahMeta {
@@ -81,6 +82,7 @@ export const QuranSection: React.FC = () => {
   });
 
   const [ayahs, setAyahs] = useState<MushafAyah[]>([]);
+  const [loadedSurahNumber, setLoadedSurahNumber] = useState<number | null>(null);
   const [surahLoading, setSurahLoading] = useState(false);
   const [surahError, setSurahError] = useState('');
   const [showTafsir, setShowTafsir] = useState(lang === 'ar');
@@ -132,6 +134,12 @@ export const QuranSection: React.FC = () => {
   const [audioError, setAudioError] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingJumpRef = useRef<{
+    surahNumber: number;
+    ayahNumberInSurah: number;
+    globalAyahNumber?: number;
+    autoPlay?: boolean;
+  } | null>(null);
 
   // Bookmark state
   const [bookmarkSurah, setBookmarkSurah] = useState<number | null>(() => {
@@ -198,6 +206,7 @@ export const QuranSection: React.FC = () => {
           translationFr: hamidullahFr[idx]?.text,
         }));
         setAyahs(merged);
+        setLoadedSurahNumber(surahNumber);
       } catch {
         setSurahError(t.quran.surahLoadError);
       } finally {
@@ -393,6 +402,89 @@ export const QuranSection: React.FC = () => {
     setSelectedSurah(surahNum);
     setSubTab('mushaf');
   };
+
+  const scrollToAyahElement = useCallback((globalAyahNumber: number) => {
+    window.setTimeout(() => {
+      const el = document.querySelector(`[data-ayah-number="${globalAyahNumber}"]`);
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 80);
+  }, []);
+
+  const handleJumpToAyah = useCallback(
+    (params: {
+      surahNumber: number;
+      ayahNumberInSurah: number;
+      globalAyahNumber?: number;
+      autoPlay?: boolean;
+    }) => {
+      setSubTab('mushaf');
+
+      // Already on the target surah and its ayahs are loaded
+      if (
+        loadedSurahNumber === params.surahNumber &&
+        !surahLoading &&
+        ayahs.length > 0
+      ) {
+        const match =
+          (params.globalAyahNumber
+            ? ayahs.find((a) => a.number === params.globalAyahNumber)
+            : undefined) ||
+          ayahs.find((a) => a.numberInSurah === params.ayahNumberInSurah);
+
+        if (match) {
+          setSelectedAyahNumber(match.number);
+          scrollToAyahElement(match.number);
+          if (params.autoPlay) {
+            startAyahPlayback(match.number, activeReciter);
+          }
+          return;
+        }
+      }
+
+      stopAudio();
+      pendingJumpRef.current = params;
+      if (selectedSurah !== params.surahNumber) {
+        setSelectedAyahNumber(null);
+        setSelectedSurah(params.surahNumber);
+      }
+    },
+    [
+      activeReciter,
+      ayahs,
+      loadedSurahNumber,
+      scrollToAyahElement,
+      selectedSurah,
+      startAyahPlayback,
+      stopAudio,
+      surahLoading,
+    ]
+  );
+
+  // Fulfill pending search jump once target surah ayahs finish loading
+  useEffect(() => {
+    const pending = pendingJumpRef.current;
+    if (!pending) return;
+    if (surahLoading || loadedSurahNumber !== pending.surahNumber || ayahs.length === 0) {
+      return;
+    }
+
+    const match =
+      (pending.globalAyahNumber
+        ? ayahs.find((a) => a.number === pending.globalAyahNumber)
+        : undefined) ||
+      ayahs.find((a) => a.numberInSurah === pending.ayahNumberInSurah);
+
+    pendingJumpRef.current = null;
+    if (match) {
+      setSelectedAyahNumber(match.number);
+      scrollToAyahElement(match.number);
+      if (pending.autoPlay) {
+        startAyahPlayback(match.number, activeReciter);
+      }
+    }
+  }, [activeReciter, ayahs, loadedSurahNumber, scrollToAyahElement, startAyahPlayback, surahLoading]);
 
   const getSurahDisplayName = (meta?: SurahMeta) => {
     if (!meta) return `${t.quran.surahPrefix} ${formatNumber(selectedSurah)}`;
@@ -624,7 +716,21 @@ export const QuranSection: React.FC = () => {
           </IlluminatedIslamicFrame>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="space-y-5">
+          {/* Advanced Keyword & Surah:Ayah Search Bar */}
+          <QuranSearchBar
+            surahs={surahs}
+            currentSurah={selectedSurah}
+            currentSurahName={currentSurahDisplayName}
+            onSelectSurah={(surahNum) => {
+              stopAudio();
+              setSelectedAyahNumber(null);
+              setSelectedSurah(surahNum);
+            }}
+            onJumpToAyah={handleJumpToAyah}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Surah Selector Sidebar */}
           <aside className="lg:col-span-4 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-4 space-y-3">
             <div className="relative">
@@ -1108,11 +1214,17 @@ export const QuranSection: React.FC = () => {
                 <div className="divide-y divide-[#D49B27]/40">
                   {ayahs.map((ayah) => {
                     const isActiveAyah = isPlaying && playingAyahNumber === ayah.number;
+                    const isSelectedAyah = selectedAyahNumber === ayah.number;
                     return (
                       <div
                         key={ayah.number}
+                        data-ayah-number={ayah.number}
                         className={`py-5 space-y-2.5 rounded-xl px-3 transition-colors ${
-                          isActiveAyah ? 'bg-emerald-700/12' : ''
+                          isActiveAyah
+                            ? 'bg-emerald-700/12'
+                            : isSelectedAyah
+                              ? 'bg-amber-500/15 ring-1 ring-[#C9A227]/50'
+                              : ''
                         }`}
                       >
                         <div className="flex items-start justify-between gap-4">
@@ -1164,6 +1276,7 @@ export const QuranSection: React.FC = () => {
               </IlluminatedIslamicFrame>
             )}
           </div>
+        </div>
         </div>
       )}
     </div>
