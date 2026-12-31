@@ -1,7 +1,7 @@
 export type ContactType = 'call' | 'visit' | 'message' | 'gift';
 export type LastContactType = ContactType | 'none';
 
-export type NavigationTab = 'prayers' | 'calendar' | 'radio' | 'tarteel' | 'stories' | 'videos' | 'quran' | 'account';
+export type NavigationTab = 'prayers' | 'adhan' | 'calendar' | 'radio' | 'tarteel' | 'stories' | 'videos' | 'quran' | 'hub' | 'time' | 'account';
 
 export type RelativeFilter = 'all' | 'due' | 'upcoming' | 'connected';
 

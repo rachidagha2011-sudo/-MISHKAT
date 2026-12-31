@@ -31,6 +31,22 @@ function getAudioAi(): GoogleGenAI {
   return audioAi;
 }
 
+// Shared Gemini client for the Smart Islamic Learning Assistant
+let textAi: GoogleGenAI | null = null;
+function getTextAi(): GoogleGenAI {
+  if (!textAi) {
+    textAi = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return textAi;
+}
+
 const ALLOWED_VOICES = new Set(['Charon', 'Kore', 'Puck', 'Fenrir', 'Zephyr']);
 type SupportedTtsLang = 'ar' | 'fr' | 'en';
 
@@ -523,6 +539,142 @@ async function startServer() {
       }
       console.error('[/api/tts] Error:', message);
       res.status(502).json({ error: message });
+    }
+  });
+
+  // Smart Islamic Learning Assistant endpoint (server-side Gemini Interactions API)
+  app.post('/api/assistant', async (req, res) => {
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const rawLang = typeof req.body?.lang === 'string' ? req.body.lang.trim().toLowerCase() : 'ar';
+    const lang: SupportedTtsLang = rawLang === 'fr' || rawLang === 'en' ? rawLang : 'ar';
+    const mode = req.body?.mode === 'kids' ? 'kids' : 'general';
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+
+    const errMessages = {
+      ar: {
+        empty: 'يرجى كتابة سؤالك أولاً.',
+        tooLong: 'السؤال طويل جداً. يرجى اختصاره.',
+        missingKey: 'خدمة المساعد الذكي غير مفعّلة حالياً.',
+        quota: 'تم بلوغ الحد المؤقت للخدمة. يرجى المحاولة لاحقاً.',
+        keyError: 'تعذّر الاتصال بالخدمة. يرجى التحقق من إعدادات المفتاح.',
+        failed: 'تعذّر الحصول على إجابة الآن. يرجى المحاولة مرة أخرى.',
+      },
+      fr: {
+        empty: 'Veuillez saisir votre question.',
+        tooLong: 'Votre question est trop longue.',
+        missingKey: "L'assistant intelligent est momentanément indisponible.",
+        quota: 'Limite temporaire atteinte. Veuillez réessayer plus tard.',
+        keyError: 'Impossible de joindre le service. Vérifiez la configuration de la clé.',
+        failed: "Impossible d'obtenir une réponse pour le moment.",
+      },
+      en: {
+        empty: 'Please enter your question first.',
+        tooLong: 'Your question is too long. Please shorten it.',
+        missingKey: 'The smart assistant service is currently unavailable.',
+        quota: 'Temporary usage limit reached. Please try again later.',
+        keyError: 'Unable to reach the service. Please check your key configuration.',
+        failed: 'Unable to generate a response right now. Please try again.',
+      },
+    }[lang];
+
+    if (!rawMessage) {
+      res.status(400).json({ error: errMessages.empty });
+      return;
+    }
+    if (rawMessage.length > 1000) {
+      res.status(400).json({ error: errMessages.tooLong });
+      return;
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({ error: 'GEMINI_API_KEY_MISSING', message: errMessages.missingKey });
+      return;
+    }
+
+    const safeHistory = rawHistory
+      .slice(-8)
+      .filter(
+        (m: unknown): m is { role: string; text: string } =>
+          typeof m === 'object' &&
+          m !== null &&
+          typeof (m as { role?: unknown }).role === 'string' &&
+          typeof (m as { text?: unknown }).text === 'string'
+      )
+      .map((m: { role: string; text: string }) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        text: m.text.trim().slice(0, 600),
+      }))
+      .filter((m: { role: string; text: string }) => m.text.length > 0);
+
+    const systemInstructionByLang: Record<SupportedTtsLang, string> = {
+      ar:
+        mode === 'kids'
+          ? 'أنت «مُعلّم مِشْكَاة»، مساعد تعليمي إسلامي لطيف وحكيم مخصّص للأطفال. اجعل إجاباتك قصيرة وواضحة ومحبّبة ومبسّطة باللغة العربية الفصحى السهلة، واستشهد بآيات قرآنية قصيرة أو أحاديث صحيحة مشهورة فقط عندما تكون متأكداً من دقتها، ولا تختلق أي نص ديني.'
+          : 'أنت «مساعد مِشْكَاة الذكي»، مساعد تعليمي إسلامي موثوق ومتوازن يتحدث العربية الفصحى الواضحة. ساعد المستخدم في تعلّم القرآن والتفسير، أحكام الصلاة والوضوء، الأذكار، السيرة النبوية، قصص الأنبياء، الأحاديث الصحيحة، وخطط حفظ القرآن. اذكر اسم السورة أو مصدر الحديث الموثوق عند الاستشهاد، ولا تختلق آيات أو أحاديث أبداً. وفي المسائل الفقهية الشخصية الدقيقة أو الفتاوى، وضّح الآراء المعتمدة باختصار وانصح باستشارة عالم موثوق أو دار الإفتاء.',
+      fr:
+        mode === 'kids'
+          ? "Tu es « Professeur MISHKAT », un assistant éducatif islamique doux, bienveillant et adapté aux enfants. Réponds en français simple, clair et encourageant, avec des exemples positifs et sans jamais inventer de verset ou de hadith."
+          : "Tu es « l'Assistant Intelligent MISHKAT », un compagnon éducatif islamique fiable et nuancé. Aide l'utilisateur à apprendre le Coran, le Tafsir, la prière, les ablutions, les Adhkar, la Sira, les histoires des Prophètes, les hadiths authentiques et la mémorisation du Coran. Cite toujours la sourate ou la source authentique lorsque tu es certain, n'invente jamais de texte religieux, et pour les fatwas personnelles sensibles recommande de consulter un savant qualifié.",
+      en:
+        mode === 'kids'
+          ? 'You are "MISHKAT Teacher", a gentle, encouraging, kid-friendly Islamic learning assistant. Keep explanations short, clear, warm, and accurate in plain English. Never fabricate Quran verses or Hadith citations.'
+          : 'You are the "MISHKAT Smart Assistant", a trustworthy, balanced Islamic learning companion. Help users study the Quran and Tafsir, prayer and wudu, daily adhkar, Prophetic Seerah, stories of the Prophets, authentic Hadith, and Quran memorization plans. Cite Surah names or authentic Hadith collections only when certain—never fabricate scripture. For sensitive personal legal rulings (fatwas), summarize mainstream guidance politely and advise consulting a qualified local scholar.',
+    };
+
+    const historyBlock =
+      safeHistory.length > 0
+        ? safeHistory
+            .map((m: { role: string; text: string }) =>
+              m.role === 'assistant' ? `Assistant: ${m.text}` : `User: ${m.text}`
+            )
+            .join('\n') + `\n\nUser: ${rawMessage}`
+        : rawMessage;
+
+    try {
+      const apiPromise = getTextAi().interactions.create({
+        model: 'gemini-helium',
+        input: historyBlock,
+        system_instruction: systemInstructionByLang[lang],
+        generation_config: {
+          thinking_level: 'low',
+        },
+        store: false,
+      });
+      apiPromise.catch(() => {});
+
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('ASSISTANT_TIMEOUT')), 25000)
+      );
+
+      const interaction = await Promise.race([apiPromise, timeoutPromise]);
+
+      const reply = interaction.output_text?.trim();
+      if (!reply) {
+        res.status(502).json({ error: errMessages.failed });
+        return;
+      }
+
+      res.json({ reply });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Assistant error';
+      const status =
+        typeof (err as { status?: number })?.status === 'number'
+          ? (err as { status?: number }).status
+          : 0;
+
+      if (message === 'ASSISTANT_TIMEOUT') {
+        res.status(504).json({ error: 'TIMEOUT', message: errMessages.failed });
+        return;
+      }
+      if (status === 429 || /429|resource_exhausted|rate limit/i.test(message)) {
+        res.status(429).json({ error: 'QUOTA_EXCEEDED', message: errMessages.quota });
+        return;
+      }
+      if (status === 403 || status === 400 || /api[_ ]?key|permission_denied/i.test(message)) {
+        res.status(status || 400).json({ error: 'API_KEY_INVALID', message: errMessages.keyError });
+        return;
+      }
+      console.error('[/api/assistant] Error:', message);
+      res.status(502).json({ error: errMessages.failed });
     }
   });
 

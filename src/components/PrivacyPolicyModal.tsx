@@ -8,7 +8,7 @@ interface PrivacyPolicyModalProps {
 }
 
 export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, onClose }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   if (!isOpen) return null;
 
@@ -68,15 +68,26 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             <p>{t.privacy.section4Body}</p>
           </section>
 
-          <div className="pt-3 border-t border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
-            <div>
-              {t.privacy.contactLabel} <span className="font-mono">elbritaj557@gmail.com</span>
+          <div className="pt-3 border-t border-stone-200 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
+            <div className="space-y-0.5">
+              <div className="font-semibold text-[#046A50] dark:text-[#E7CA67]">
+                {lang === 'ar'
+                  ? 'المالك وصاحب الحقوق: EL BALGHITI EPS © 2026'
+                  : lang === 'fr'
+                    ? 'Propriétaire : EL BALGHITI EPS © 2026'
+                    : 'Owner & Rights Holder: EL BALGHITI EPS © 2026'}
+              </div>
+              <div>
+                {t.privacy.contactLabel} <span className="font-mono">elbritaj557@gmail.com</span>
+                {' · '}
+                <span className="font-mono">rachidagha2011@gmail.com</span>
+              </div>
             </div>
             <a
               href="/privacy.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-800 dark:text-emerald-400 font-semibold hover:underline"
+              className="text-emerald-800 dark:text-emerald-400 font-semibold hover:underline shrink-0"
             >
               {t.privacy.openStandalone}
             </a>

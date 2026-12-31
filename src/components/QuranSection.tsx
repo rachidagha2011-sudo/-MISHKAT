@@ -27,6 +27,7 @@ import {
 import { QURAN_RECITERS, QuranReciter, getAyahAudioUrl } from '../data/reciters';
 import { useLanguage } from '../i18n/LanguageContext';
 import { formatTemplate } from '../i18n/translations';
+import { HadithJourneysMapView } from './HadithJourneysMapView';
 import { IlluminatedIslamicFrame } from './IlluminatedIslamicFrame';
 import { IlluminatedMushaf, MushafAyah, toArabicIndic } from './IlluminatedMushaf';
 import { SahihLibraryView } from './SahihLibraryView';
@@ -52,7 +53,7 @@ function formatAudioClock(sec: number): string {
 
 export const QuranSection: React.FC = () => {
   const { lang, isRtl, t, formatNumber } = useLanguage();
-  const [subTab, setSubTab] = useState<'silat' | 'mushaf' | 'sahihayn'>('mushaf');
+  const [subTab, setSubTab] = useState<'silat' | 'mushaf' | 'sahihayn' | 'journeys'>('mushaf');
   const [readerLayout, setReaderLayout] = useState<'mushaf_page' | 'verse_list'>('mushaf_page');
   const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | null>(null);
   const [copiedAyah, setCopiedAyah] = useState(false);
@@ -478,6 +479,24 @@ export const QuranSection: React.FC = () => {
                 type="button"
                 onClick={() => {
                   stopAudio();
+                  setSubTab('journeys');
+                }}
+                className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  subTab === 'journeys'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                {lang === 'ar'
+                  ? 'مدارات الحديث'
+                  : lang === 'fr'
+                    ? 'Voyages du Hadith'
+                    : 'Hadith Journeys'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  stopAudio();
                   setSubTab('silat');
                 }}
                 className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
@@ -511,6 +530,8 @@ export const QuranSection: React.FC = () => {
 
       {subTab === 'sahihayn' ? (
         <SahihLibraryView />
+      ) : subTab === 'journeys' ? (
+        <HadithJourneysMapView />
       ) : subTab === 'silat' ? (
         <div className="space-y-8">
           {/* Embedded Verses inside Illuminated Parchment Frame */}

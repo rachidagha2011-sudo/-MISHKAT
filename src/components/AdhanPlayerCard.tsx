@@ -21,6 +21,7 @@ import {
   stopAdhanAudio,
   subscribeAdhanState,
 } from '../data/adhanLibrary';
+import { stopRadioStream } from '../data/radioStations';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface AdhanPlayerCardProps {
@@ -120,6 +121,7 @@ export const AdhanPlayerCard: React.FC<AdhanPlayerCardProps> = ({
     if (playback.playingTrackId === id) {
       stopAdhanAudio();
     } else {
+      stopRadioStream();
       void playAdhanById(id);
     }
   };

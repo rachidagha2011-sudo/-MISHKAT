@@ -174,34 +174,108 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Educational Hero Banner */}
-      <section className="rounded-3xl overflow-hidden bg-gradient-to-br from-[#046A50] via-[#035440] to-[#02382A] text-white border border-[#C9A227]/45 p-6 sm:p-8 shadow-lg">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="text-xs text-[#E8CF78] font-medium flex flex-wrap items-center gap-2">
-              <span>{t.brand.name}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t.brand.tagline}</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#E8CF78] [text-wrap:balance]">
-              {t.prayers.heroTitle}
-            </h1>
-            <p className="text-sm text-emerald-50/90 leading-relaxed">{t.prayers.heroDesc}</p>
+      <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#046A50] via-[#035440] to-[#02382A] text-white border border-[#C9A227]/60 p-6 sm:p-8 sm:min-h-[260px] flex flex-col justify-between shadow-xl">
+        {/* Scenic Cover Artwork Layer (cropped cleanly to the dawn mosque, open Quran & lantern region) */}
+        <div
+          className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute inset-y-0 ltr:right-0 rtl:left-0 w-full sm:w-[68%] lg:w-[58%] h-full">
+            <svg
+              viewBox="0 0 790 408"
+              preserveAspectRatio="xMinYMid slice"
+              className="w-full h-full block opacity-55 sm:opacity-95"
+            >
+              <image
+                href="/assets/aistudio/image_ba00cde3.png"
+                x="0"
+                y="0"
+                width="1813"
+                height="868"
+              />
+            </svg>
+            {/* Subtle golden wave accent framing the scenic transition */}
+            <svg
+              viewBox="0 0 600 120"
+              preserveAspectRatio="none"
+              className="absolute bottom-0 inset-x-0 w-full h-12 sm:h-16 opacity-85"
+            >
+              <path
+                d="M0,78 C170,12 390,118 600,38 L600,120 L0,120 Z"
+                fill="#02382A"
+              />
+              <path
+                d="M0,78 C170,12 390,118 600,38"
+                fill="none"
+                stroke="#E5BC32"
+                strokeWidth="3.5"
+                strokeOpacity="0.85"
+              />
+            </svg>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {/* Seamless emerald gradient scrim protecting text contrast in both RTL and LTR */}
+          <div className="absolute inset-0 bg-[#034C39]/55 sm:bg-transparent rtl:sm:bg-gradient-to-l ltr:sm:bg-gradient-to-r rtl:sm:from-[#035440] rtl:sm:via-[#035440]/92 rtl:sm:via-[46%] ltr:sm:from-[#035440] ltr:sm:via-[#035440]/92 ltr:sm:via-[46%] sm:to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#023527] via-[#02382A]/70 to-transparent" />
+
+          {/* Faint Islamic geometric lattice accent on text side */}
+          <svg
+            viewBox="0 0 320 220"
+            className="hidden sm:block absolute top-0 rtl:right-0 ltr:left-0 w-72 h-48 opacity-15 text-[#E8CF78]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+          >
+            <path d="M40 0 L80 40 L40 80 L0 40 Z" />
+            <path d="M120 0 L160 40 L120 80 L80 40 Z" />
+            <path d="M200 0 L240 40 L200 80 L160 40 Z" />
+            <path d="M80 40 L120 80 L80 120 L40 80 Z" />
+            <path d="M160 40 L200 80 L160 120 L120 80 Z" />
+            <path d="M240 40 L280 80 L240 120 L200 80 Z" />
+            <circle cx="80" cy="40" r="10" />
+            <circle cx="160" cy="40" r="10" />
+            <circle cx="120" cy="80" r="10" />
+            <circle cx="200" cy="80" r="10" />
+          </svg>
+        </div>
+
+        {/* Interactive Foreground Content */}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start gap-4 max-w-2xl">
+            <img
+              src="/mishkat-logo.png"
+              alt={t.brand.name}
+              className="hidden sm:block w-16 h-16 lg:w-20 lg:h-20 rounded-2xl object-contain bg-[#02382A]/55 border border-[#C9A227]/45 p-1.5 shadow-md shrink-0"
+            />
+            <div className="space-y-2.5">
+              <div className="text-xs text-[#F0D57A] font-semibold flex flex-wrap items-center gap-2 drop-shadow-xs">
+                <span>{t.brand.name}</span>
+                <span aria-hidden="true">·</span>
+                <span>{t.brand.tagline}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#F3D97E] [text-wrap:balance] drop-shadow-xs">
+                {t.prayers.heroTitle}
+              </h1>
+              <p className="text-sm text-emerald-50/95 leading-relaxed max-w-xl drop-shadow-xs">
+                {t.prayers.heroDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 lg:self-end">
             <button
               type="button"
               onClick={onOpenQuran}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#045E47]/90 hover:bg-[#057055] border border-[#E5BC32]/35 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4 text-amber-300" />
+              <BookOpen className="w-4 h-4 text-[#F3D97E]" />
               <span>{t.prayers.btnLibrary}</span>
             </button>
 
             <button
               type="button"
               onClick={onShareApp}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9A227] hover:bg-[#B89220] text-[#071A13] text-xs font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E5BC32] hover:bg-[#D4AB24] text-[#071A13] text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
             >
               <Share2 className="w-4 h-4" />
               <span>{t.prayers.btnShare}</span>
@@ -210,8 +284,8 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
         </div>
 
         {/* Primary Learning Mode Tabs */}
-        <div className="mt-6 pt-5 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-black/25 rounded-xl border border-white/10">
+        <div className="relative z-10 mt-6 pt-5 border-t border-[#E5BC32]/25 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#02291F]/75 rounded-xl border border-white/15">
             <button
               type="button"
               onClick={() => {
@@ -220,8 +294,8 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
               }}
               className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                 sectionTab === 'simulator'
-                  ? 'bg-[#C9A227] text-[#071A13] shadow-xs'
-                  : 'text-emerald-100 hover:text-white'
+                  ? 'bg-[#E5BC32] text-[#071A13] shadow-xs'
+                  : 'text-emerald-50 hover:text-white'
               }`}
             >
               {t.prayers.tabSimulator}
@@ -234,8 +308,8 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
               }}
               className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 sectionTab === 'wudu'
-                  ? 'bg-[#C9A227] text-[#071A13] shadow-xs'
-                  : 'text-emerald-100 hover:text-white'
+                  ? 'bg-[#E5BC32] text-[#071A13] shadow-xs'
+                  : 'text-emerald-50 hover:text-white'
               }`}
             >
               <Droplets className="w-3.5 h-3.5" />
@@ -249,8 +323,8 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
               }}
               className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 sectionTab === 'overview'
-                  ? 'bg-[#C9A227] text-[#071A13] shadow-xs'
-                  : 'text-emerald-100 hover:text-white'
+                  ? 'bg-[#E5BC32] text-[#071A13] shadow-xs'
+                  : 'text-emerald-50 hover:text-white'
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
@@ -258,7 +332,9 @@ export const FivePrayersGuideView: React.FC<FivePrayersGuideViewProps> = ({
             </button>
           </div>
 
-          <div className="text-xs text-emerald-100/80 tabular-nums">{t.prayers.heroStats}</div>
+          <div className="text-xs text-emerald-50/90 tabular-nums drop-shadow-xs">
+            {t.prayers.heroStats}
+          </div>
         </div>
       </section>
 
