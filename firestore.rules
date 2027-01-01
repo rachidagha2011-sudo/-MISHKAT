@@ -107,7 +107,7 @@ service cloud.firestore {
         && data.updatedAt is number && data.updatedAt >= 0
         && isValidId(data.createdBy)
         && (!('nonDepictionConfirmed' in data) || data.nonDepictionConfirmed is bool)
-        && (data.status != 'published' || !('nonDepictionConfirmed' in data) || data.nonDepictionConfirmed == true);
+        && (data.status != 'published' || ('nonDepictionConfirmed' in data && data.nonDepictionConfirmed == true));
     }
 
     function isValidStoryProgress(data, storyId) {
@@ -400,6 +400,12 @@ service cloud.firestore {
         );
       allow delete: if isValidId(groupId) && existing().ownerId == request.auth.uid;
 
+      match /banned/{bannedId} {
+        allow read, create, delete: if isValidId(groupId)
+          && isValidId(bannedId)
+          && isGroupOwner(groupId);
+      }
+
       match /members/{memberId} {
         allow list: if isValidId(groupId)
           && isGroupMember(groupId)
@@ -413,6 +419,7 @@ service cloud.firestore {
           && isOwner(memberId)
           && isValidGroupMember(incoming(), groupId, memberId)
           && incoming().joinedAt == request.time
+          && !exists(/databases/$(database)/documents/familyGroups/$(groupId)/banned/$(memberId))
           && (
             (
               incoming().role == 'owner'

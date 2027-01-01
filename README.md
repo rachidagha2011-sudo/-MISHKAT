@@ -33,3 +33,11 @@
    ```bash
    npm run build
    ```
+
+## المستودع والملكية / Dépôt & Propriété
+
+- **GitHub:** https://github.com/rachidagha2011-sudo/-MISHKAT
+- **GitIngest:** https://gitingest.com/rachidagha2011-sudo/-MISHKAT
+- **Propriétaire / المالك:** EL BALGHITI EPS (`© 2026 EL BALGHITI EPS`)
+- **Domaine:** https://mishkat.ma
+

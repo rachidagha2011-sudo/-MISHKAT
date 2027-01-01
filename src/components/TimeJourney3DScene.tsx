@@ -2,11 +2,65 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ChevronDown, ChevronUp, RotateCcw, Sun, Sunrise, Sunset, Moon } from 'lucide-react';
+import { ChevronDown, ChevronUp, Moon, Pause, Play, RotateCcw, Sun, Sunrise, Sunset } from 'lucide-react';
 import { Scene3DPreset } from '../data/timeJourneyData';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export type LightingMood = 'dawn' | 'day' | 'sunset' | 'night';
+
+const _defaultCamPos = new THREE.Vector3(10.5, 6.2, 12.2);
+const _defaultTarget = new THREE.Vector3(0, 1.9, 0);
+const _tmpMat4 = new THREE.Matrix4();
+const _tmpPos = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpScale = new THREE.Vector3();
+const _tmpColor = new THREE.Color();
+
+function buildStarfield(): { mesh: THREE.InstancedMesh; mat: THREE.MeshBasicMaterial } {
+  const count = 260;
+  const geo = new THREE.OctahedronGeometry(0.11, 0);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  mesh.frustumCulled = false;
+
+  for (let i = 0; i < count; i++) {
+    // Deterministic pseudo-random distribution on upper sky dome
+    const u = Math.sin(i * 12.9898) * 43758.5453;
+    const v = Math.sin(i * 78.233) * 43758.5453;
+    const w = Math.sin(i * 39.425) * 43758.5453;
+    const r1 = u - Math.floor(u);
+    const r2 = v - Math.floor(v);
+    const r3 = w - Math.floor(w);
+
+    const theta = r1 * Math.PI * 2;
+    const phi = r2 * Math.PI * 0.44;
+    const radius = 38 + r3 * 22;
+
+    _tmpPos.set(
+      Math.sin(phi) * Math.cos(theta) * radius,
+      Math.cos(phi) * radius + 3,
+      Math.sin(phi) * Math.sin(theta) * radius
+    );
+    const s = 0.55 + r3 * 1.15;
+    _tmpScale.set(s, s, s);
+    _tmpMat4.compose(_tmpPos, _tmpQuat, _tmpScale);
+    mesh.setMatrixAt(i, _tmpMat4);
+
+    if (r2 > 0.78) _tmpColor.setHex(0xfde68a);
+    else if (r2 < 0.22) _tmpColor.setHex(0xbae6fd);
+    else _tmpColor.setHex(0xffffff);
+    mesh.setColorAt(i, _tmpColor);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  return { mesh, mat };
+}
 
 interface TimeJourney3DSceneProps {
   preset: Scene3DPreset;
@@ -462,10 +516,12 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [mood, setMood] = useState<LightingMood>('dawn');
   const [dockOpen, setDockOpen] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(true);
 
   const apiRef = useRef<{
     setPreset: (p: Scene3DPreset) => void;
     setMood: (m: LightingMood) => void;
+    setAutoRotate: (enabled: boolean) => void;
     resetView: () => void;
   } | null>(null);
 
@@ -546,15 +602,26 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
     rimLight.position.set(-10, 8, -10);
     scene.add(rimLight);
 
+    // Instanced sky starfield
+    const starfield = buildStarfield();
+    scene.add(starfield.mesh);
+
     // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.9, 0);
+    controls.target.copy(_defaultTarget);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
+    controls.autoRotate = !isSoftwareGl && autoRotate;
+    controls.autoRotateSpeed = 0.55;
     controls.minDistance = 6;
     controls.maxDistance = 26;
     controls.maxPolarAngle = Math.PI * 0.485;
     controls.update();
+
+    let resettingCamera = false;
+    controls.addEventListener('start', () => {
+      resettingCamera = false;
+    });
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -587,12 +654,16 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
       hemiLight.color.setHex(m.hemiSky);
       hemiLight.groundColor.setHex(m.hemiGround);
       hemiLight.intensity = m.hemiInt;
+      starfield.mat.opacity = next === 'night' ? 0.92 : next === 'sunset' ? 0.45 : next === 'dawn' ? 0.35 : 0;
+      starfield.mesh.visible = next !== 'day';
+    };
+
+    const setAutoRotateMode = (enabled: boolean) => {
+      controls.autoRotate = !isSoftwareGl && enabled;
     };
 
     const resetView = () => {
-      camera.position.set(10.5, 6.2, 12.2);
-      controls.target.set(0, 1.9, 0);
-      controls.update();
+      resettingCamera = true;
     };
 
     applyPreset(preset);
@@ -605,6 +676,7 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
     apiRef.current = {
       setPreset: applyPreset,
       setMood: applyMood,
+      setAutoRotate: setAutoRotateMode,
       resetView,
     };
 
@@ -644,7 +716,24 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
 
     function tick() {
       if (disposed) return;
-      const elapsed = clock.getElapsedTime();
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      if (resettingCamera) {
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, _defaultCamPos.x, 5, delta);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, _defaultCamPos.y, 5, delta);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, _defaultCamPos.z, 5, delta);
+        controls.target.x = THREE.MathUtils.damp(controls.target.x, _defaultTarget.x, 5, delta);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, _defaultTarget.y, 5, delta);
+        controls.target.z = THREE.MathUtils.damp(controls.target.z, _defaultTarget.z, 5, delta);
+        if (
+          camera.position.distanceToSquared(_defaultCamPos) < 0.01 &&
+          controls.target.distanceToSquared(_defaultTarget) < 0.01
+        ) {
+          camera.position.copy(_defaultCamPos);
+          controls.target.copy(_defaultTarget);
+          resettingCamera = false;
+        }
+      }
       currentScene.update(elapsed);
       controls.update();
       renderer.render(scene, camera);
@@ -659,6 +748,8 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
       window.clearTimeout(frameId);
       resizeObs.disconnect();
       controls.dispose();
+      starfield.mesh.geometry.dispose();
+      starfield.mat.dispose();
       currentScene.group.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.isMesh) {
@@ -685,6 +776,10 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
   useEffect(() => {
     apiRef.current?.setMood(mood);
   }, [mood]);
+
+  useEffect(() => {
+    apiRef.current?.setAutoRotate(autoRotate);
+  }, [autoRotate]);
 
   const presetLabels: { id: Scene3DPreset; label: string }[] = [
     { id: 'ancient', label: lang === 'ar' ? 'الحضارات' : lang === 'fr' ? 'Antiquité' : 'Ancient' },
@@ -767,6 +862,22 @@ export const TimeJourney3DScene: React.FC<TimeJourney3DSceneProps> = ({
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setAutoRotate((v) => !v)}
+              title={
+                autoRotate
+                  ? lang === 'ar' ? 'إيقاف الدوران التلقائي' : 'Pause Auto-Rotate'
+                  : lang === 'ar' ? 'تشغيل الدوران التلقائي' : 'Auto-Rotate'
+              }
+              aria-label="Toggle auto rotate"
+              className={`p-1.5 rounded-lg transition-colors ${
+                autoRotate ? 'bg-[#046A50] text-[#F3D77A]' : 'text-emerald-100/80 hover:bg-white/10'
+              }`}
+            >
+              {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
 
             <button
               type="button"

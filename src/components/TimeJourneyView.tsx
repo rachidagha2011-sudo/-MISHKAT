@@ -8,6 +8,7 @@ import {
   MapPin,
   Rocket,
   ScrollText,
+  Search,
   Shield,
   Trophy,
   Users,
@@ -24,16 +25,44 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { HadithJourneysMapView } from './HadithJourneysMapView';
 import { IslamicHistoryView } from './IslamicHistoryView';
 import { TimeJourney3DScene } from './TimeJourney3DScene';
+import { TimeTravelWorldMap } from './TimeTravelWorldMap';
 
-type JourneyTab = 'islamic_history' | 'journeys' | '3d' | 'eras' | 'map' | 'figures' | 'quiz';
+type JourneyTab = '3d' | 'eras' | 'map' | 'figures' | 'quiz' | 'islamic_history' | 'journeys';
 
 const TIME_QUIZ_BEST_KEY = 'mishkat_time_quiz_best_v1';
+const MIN_YEAR = -3000;
+const MAX_YEAR = 2200;
+
+function matchEpochIndexForYear(year: number): number {
+  if (year < 570) return 0; // Ancient civilizations (-3000 to 569)
+  if (year < 750) return 1; // Prophetic dawn (570 to 749)
+  if (year < 1300) return 2; // Golden age (750 to 1299)
+  if (year < 1900) return 3; // Cultural exchange (1300 to 1899)
+  if (year <= 2050) return 4; // Present world (1900 to 2050)
+  return 5; // Future (2051+)
+}
+
+function formatYearDisplay(year: number, lang: 'ar' | 'fr' | 'en'): string {
+  const abs = Math.abs(Math.round(year));
+  if (year < 0) {
+    if (lang === 'ar') return `${abs} ق.م`;
+    if (lang === 'fr') return `${abs} av. J.-C.`;
+    return `${abs} BCE`;
+  }
+  const hijri = year >= 622 ? Math.round((year - 622) * (33 / 32)) + 1 : null;
+  if (lang === 'ar') return hijri ? `${year} م · ~${hijri} هـ` : `${year} م`;
+  if (lang === 'fr') return hijri ? `${year} · ~${hijri} H` : `${year}`;
+  return hijri ? `${year} CE · ~${hijri} AH` : `${year} CE`;
+}
 
 export const TimeJourneyView: React.FC = () => {
   const { lang, formatNumber } = useLanguage();
-  const [subTab, setSubTab] = useState<JourneyTab>('islamic_history');
-  const [epochIdx, setEpochIdx] = useState(2); // Start at Golden Age (850 CE)
+  const [subTab, setSubTab] = useState<JourneyTab>('3d');
+  const [selectedYear, setSelectedYear] = useState<number>(859);
+  const [yearInput, setYearInput] = useState<string>('859');
+  const [epochIdx, setEpochIdx] = useState<number>(2); // Golden Age
   const [realmFilter, setRealmFilter] = useState<'all' | TimeRealm>('all');
+  const [figureSearch, setFigureSearch] = useState<string>('');
   const [selectedSiteId, setSelectedSiteId] = useState<string>(TIME_MAP_SITES[0].id);
 
   // Quiz state
@@ -41,6 +70,7 @@ export const TimeJourneyView: React.FC = () => {
   const [quizIdx, setQuizIdx] = useState(0);
   const [pickedOpt, setPickedOpt] = useState<number | null>(null);
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [finished, setFinished] = useState(false);
   const [bestScore, setBestScore] = useState<number>(() => {
     try {
@@ -53,25 +83,55 @@ export const TimeJourneyView: React.FC = () => {
   const activeEpoch = TIME_EPOCHS[epochIdx] || TIME_EPOCHS[0];
   const [scenePreset, setScenePreset] = useState<Scene3DPreset>(activeEpoch.scene3d);
 
-  const handleSelectEpoch = (idx: number) => {
-    const safeIdx = Math.max(0, Math.min(TIME_EPOCHS.length - 1, idx));
-    setEpochIdx(safeIdx);
-    setScenePreset(TIME_EPOCHS[safeIdx].scene3d);
+  const applyYear = (rawYear: number) => {
+    const clamped = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(rawYear)));
+    setSelectedYear(clamped);
+    setYearInput(String(clamped));
+    const nextIdx = matchEpochIndexForYear(clamped);
+    setEpochIdx(nextIdx);
+    setScenePreset(TIME_EPOCHS[nextIdx].scene3d);
   };
 
-  const visibleSites = useMemo(
-    () => (realmFilter === 'all' ? TIME_MAP_SITES : TIME_MAP_SITES.filter((s) => s.era === realmFilter)),
+  const handleSelectEpoch = (idx: number) => {
+    const safeIdx = Math.max(0, Math.min(TIME_EPOCHS.length - 1, idx));
+    const ep = TIME_EPOCHS[safeIdx];
+    setEpochIdx(safeIdx);
+    setSelectedYear(ep.year);
+    setYearInput(String(ep.year));
+    setScenePreset(ep.scene3d);
+  };
+
+  const handleYearSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(yearInput.trim());
+    if (Number.isFinite(parsed)) {
+      applyYear(parsed);
+    }
+  };
+
+  const visibleEpochs = useMemo(
+    () =>
+      realmFilter === 'all'
+        ? TIME_EPOCHS.map((ep, idx) => ({ ep, idx }))
+        : TIME_EPOCHS.map((ep, idx) => ({ ep, idx })).filter(({ ep }) => ep.realm === realmFilter),
     [realmFilter]
-  );
-  const activeSite = useMemo(
-    () => visibleSites.find((s) => s.id === selectedSiteId) || visibleSites[0] || TIME_MAP_SITES[0],
-    [visibleSites, selectedSiteId]
   );
 
-  const visibleFigures = useMemo(
-    () => (realmFilter === 'all' ? HISTORICAL_FIGURES : HISTORICAL_FIGURES.filter((f) => f.era === realmFilter)),
-    [realmFilter]
-  );
+  const visibleFigures = useMemo(() => {
+    const q = figureSearch.trim().toLowerCase();
+    return HISTORICAL_FIGURES.filter((f) => {
+      if (realmFilter !== 'all' && f.era !== realmFilter) return false;
+      if (!q) return true;
+      return (
+        f.name.ar.toLowerCase().includes(q) ||
+        f.name.fr.toLowerCase().includes(q) ||
+        f.name.en.toLowerCase().includes(q) ||
+        f.field[lang].toLowerCase().includes(q) ||
+        f.origin[lang].toLowerCase().includes(q) ||
+        f.bio[lang].toLowerCase().includes(q)
+      );
+    });
+  }, [realmFilter, figureSearch, lang]);
 
   const quizPool = useMemo(
     () => (quizRealm === 'all' ? TIME_JOURNEY_QUIZZES : TIME_JOURNEY_QUIZZES.filter((q) => q.era === quizRealm)),
@@ -84,6 +144,9 @@ export const TimeJourneyView: React.FC = () => {
     setPickedOpt(optIdx);
     if (optIdx === activeQuiz.correctIndex) {
       setScore((s) => s + 1);
+      setStreak((st) => st + 1);
+    } else {
+      setStreak(0);
     }
   };
 
@@ -110,10 +173,36 @@ export const TimeJourneyView: React.FC = () => {
     setQuizIdx(0);
     setPickedOpt(null);
     setScore(0);
+    setStreak(0);
     setFinished(false);
   };
 
   const tabs: { id: JourneyTab; label: string; icon: React.ReactNode }[] = [
+    {
+      id: '3d',
+      label: lang === 'ar' ? 'آلة الزمن ومشاهد 3D' : lang === 'fr' ? 'Machine & 3D' : 'Time Machine & 3D',
+      icon: <Box className="w-4 h-4" />,
+    },
+    {
+      id: 'eras',
+      label: lang === 'ar' ? 'الماضي · الحاضر · المستقبل' : lang === 'fr' ? 'Passé · Présent · Futur' : 'Past · Present · Future',
+      icon: <Clock className="w-4 h-4" />,
+    },
+    {
+      id: 'map',
+      label: lang === 'ar' ? 'الخرائط التاريخية' : lang === 'fr' ? 'Cartes historiques' : 'Historical Maps',
+      icon: <Globe2 className="w-4 h-4" />,
+    },
+    {
+      id: 'figures',
+      label: lang === 'ar' ? 'العلماء والشخصيات' : lang === 'fr' ? 'Savants & figures' : 'Scholars & Figures',
+      icon: <Users className="w-4 h-4" />,
+    },
+    {
+      id: 'quiz',
+      label: lang === 'ar' ? 'الاختبارات والمسابقات' : lang === 'fr' ? 'Quiz & défis' : 'Quizzes & Contests',
+      icon: <Trophy className="w-4 h-4" />,
+    },
     {
       id: 'islamic_history',
       label:
@@ -134,32 +223,9 @@ export const TimeJourneyView: React.FC = () => {
             : 'Hadith Journeys Map',
       icon: <MapPin className="w-4 h-4" />,
     },
-    {
-      id: '3d',
-      label: lang === 'ar' ? 'تجربة 3D وآلة الزمن' : lang === 'fr' ? 'Scènes 3D & Machine' : '3D & Time Machine',
-      icon: <Box className="w-4 h-4" />,
-    },
-    {
-      id: 'eras',
-      label: lang === 'ar' ? 'الماضي · الحاضر · المستقبل' : lang === 'fr' ? 'Passé · Présent · Futur' : 'Past · Present · Future',
-      icon: <Clock className="w-4 h-4" />,
-    },
-    {
-      id: 'map',
-      label: lang === 'ar' ? 'الخرائط التفاعلية' : lang === 'fr' ? 'Carte interactive' : 'Interactive Map',
-      icon: <Globe2 className="w-4 h-4" />,
-    },
-    {
-      id: 'figures',
-      label: lang === 'ar' ? 'شخصيات تاريخية' : lang === 'fr' ? 'Figures historiques' : 'Historical Figures',
-      icon: <Users className="w-4 h-4" />,
-    },
-    {
-      id: 'quiz',
-      label: lang === 'ar' ? 'اختبارات وتحديات' : lang === 'fr' ? 'Quiz & défis' : 'Quizzes & Challenges',
-      icon: <Trophy className="w-4 h-4" />,
-    },
   ];
+
+  const quizProgressPct = Math.round(((quizIdx + (pickedOpt !== null ? 1 : 0)) / quizPool.length) * 100);
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -170,25 +236,25 @@ export const TimeJourneyView: React.FC = () => {
             <Compass className="w-4 h-4" />
             <span>
               {lang === 'ar'
-                ? 'مِشْكَاة · استكشاف الحضارات والزمن'
+                ? 'مِشْكَاة · رحلة عبر الزمن'
                 : lang === 'fr'
-                  ? 'MISHKAT · Explorer les civilisations et le temps'
-                  : 'MISHKAT · Civilizations & Eras Explorer'}
+                  ? 'MISHKAT · Voyage à travers le temps'
+                  : 'MISHKAT · Journey Through Time'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold [text-wrap:balance]">
             {lang === 'ar'
-              ? 'رحلة عبر الزمن'
+              ? 'TIME TRAVEL – رحلة المعرفة والاستكشاف'
               : lang === 'fr'
-                ? 'Voyage à travers le temps'
-                : 'Journey Through Time'}
+                ? 'TIME TRAVEL – Voyage du savoir et de la découverte'
+                : 'TIME TRAVEL – Journey of Knowledge & Discovery'}
           </h1>
           <p className="text-sm text-emerald-50/85 leading-relaxed">
             {lang === 'ar'
-              ? 'سافر بين الماضي العريق والحاضر المتنوّع والمستقبل المشرق عبر مشاهد ثلاثية الأبعاد، آلة زمن تفاعلية، خرائط المواقع التاريخية، شخصيات العلماء، وتحديات ممتعة.'
+              ? 'اختر أي سنة في آلة الزمن لتسافر بين الماضي العريق والحاضر المتنوّع والمستقبل المشرق عبر مشاهد ثلاثية الأبعاد، خرائط تاريخية دقيقة، سير العلماء، واختبارات تفاعلية.'
               : lang === 'fr'
-                ? 'Explorez le passé, le présent et le futur grâce aux scènes 3D, à la machine à remonter le temps, aux cartes interactives, aux grands savants et aux quiz.'
-                : 'Travel across the ancient past, our vibrant present, and scientific future visions with interactive 3D scenes, a time machine slider, historical world map, scholars, and challenges.'}
+                ? 'Choisissez n’importe quelle année pour explorer le passé, le présent et le futur grâce aux scènes 3D, cartes historiques précises, grands savants et quiz.'
+                : 'Pick any year on the Time Machine to explore the ancient past, our connected present, and future visions with interactive 3D scenes, real-geography historical maps, scholars, and quizzes.'}
           </p>
         </div>
 
@@ -214,40 +280,70 @@ export const TimeJourneyView: React.FC = () => {
         </div>
       </section>
 
-      {/* ===== TAB 0: ISLAMIC HISTORY, LEADERS & BATTLES ===== */}
-      {subTab === 'islamic_history' && <IslamicHistoryView />}
-
-      {/* ===== TAB 0B: HADITH JOURNEYS ATLAS ===== */}
-      {subTab === 'journeys' && <HadithJourneysMapView />}
-
-      {/* ===== TAB 1: 3D SCENE & TIME MACHINE SLIDER ===== */}
+      {/* ===== TAB 1: TIME MACHINE, YEAR PICKER & 3D SCENES ===== */}
       {subTab === '3d' && (
         <section className="space-y-5">
-          {/* Interactive Time Machine Bar */}
+          {/* Interactive Time Machine & Exact Year Selector */}
           <div className="bg-white dark:bg-stone-900 border border-[#C9A227]/45 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-sm font-bold text-[#046A50] dark:text-[#F3D77A]">
                 <Clock className="w-4 h-4" />
                 <span>
-                  {lang === 'ar' ? 'آلة الزمن التفاعلية' : lang === 'fr' ? 'Machine temporelle' : 'Interactive Time Machine'}
+                  {lang === 'ar'
+                    ? 'آلة الزمن واختيار السنة'
+                    : lang === 'fr'
+                      ? 'Machine temporelle & choix de l’année'
+                      : 'Time Machine & Year Selector'}
                 </span>
               </div>
-              <span className="text-lg font-bold text-stone-900 dark:text-stone-100 tabular-nums">
-                {activeEpoch.yearDisplay[lang]}
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-[#C9A227]/40 text-sm sm:text-base font-bold text-[#046A50] dark:text-[#F3D77A] tabular-nums">
+                  {formatYearDisplay(selectedYear, lang)}
+                </span>
+
+                <form onSubmit={handleYearSubmit} className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={MIN_YEAR}
+                    max={MAX_YEAR}
+                    value={yearInput}
+                    onChange={(e) => setYearInput(e.target.value)}
+                    aria-label={lang === 'ar' ? 'أدخل السنة' : 'Enter year'}
+                    className="w-24 min-h-[38px] px-2.5 py-1 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-300 dark:border-stone-700 text-xs sm:text-sm font-bold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-[#046A50]"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#046A50] hover:bg-[#035440] text-white text-xs font-bold transition-colors"
+                  >
+                    {lang === 'ar' ? 'انتقال' : lang === 'fr' ? 'Aller' : 'Go'}
+                  </button>
+                </form>
+              </div>
             </div>
 
-            <input
-              type="range"
-              min={0}
-              max={TIME_EPOCHS.length - 1}
-              step={1}
-              value={epochIdx}
-              onChange={(e) => handleSelectEpoch(Number(e.target.value))}
-              aria-label="Time Machine Era Selector"
-              className="w-full accent-[#046A50] cursor-pointer"
-            />
+            {/* Continuous Year Slider (-3000 to 2200) */}
+            <div className="space-y-1.5">
+              <input
+                type="range"
+                min={MIN_YEAR}
+                max={MAX_YEAR}
+                step={1}
+                value={selectedYear}
+                onChange={(e) => applyYear(Number(e.target.value))}
+                aria-label="Time Machine Year Slider"
+                className="w-full accent-[#046A50] cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold text-stone-500 dark:text-stone-400 tabular-nums">
+                <span>{lang === 'ar' ? '٣٠٠٠ ق.م (الماضي)' : '3000 BCE'}</span>
+                <span>{lang === 'ar' ? '٦٢٢ م (الهجرة)' : '622 CE'}</span>
+                <span>{lang === 'ar' ? '٨٥٩ م (القرويين)' : '859 CE'}</span>
+                <span>{lang === 'ar' ? '٢٠٢٦ م (الحاضر)' : '2026 CE'}</span>
+                <span>{lang === 'ar' ? '٢٢٠٠ م (المستقبل)' : '2200 CE'}</span>
+              </div>
+            </div>
 
+            {/* Quick Era Jump Presets */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               {TIME_EPOCHS.map((ep, idx) => (
                 <button
@@ -272,21 +368,36 @@ export const TimeJourneyView: React.FC = () => {
             preset={scenePreset}
             onSelectPreset={setScenePreset}
             title={activeEpoch.title[lang]}
-            subtitle={activeEpoch.yearDisplay[lang]}
+            subtitle={formatYearDisplay(selectedYear, lang)}
           />
 
           {/* Active Epoch Details */}
           <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 space-y-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
-                {activeEpoch.badge[lang]} · {activeEpoch.yearDisplay[lang]}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
+                  {activeEpoch.badge[lang]} · {activeEpoch.yearDisplay[lang]}
+                </div>
+                <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">
+                  {activeEpoch.title[lang]}
+                </h2>
+                <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
+                  {activeEpoch.subtitle[lang]}
+                </p>
               </div>
-              <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">
-                {activeEpoch.title[lang]}
-              </h2>
-              <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
-                {activeEpoch.subtitle[lang]}
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setRealmFilter(activeEpoch.realm);
+                  setSubTab('map');
+                }}
+                className="min-h-[38px] px-3.5 rounded-xl border border-[#C9A227]/60 bg-amber-50/70 dark:bg-amber-950/30 text-[#6B3E0C] dark:text-[#F3D77A] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+              >
+                <Globe2 className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar' ? 'عرض على الخريطة التاريخية' : lang === 'fr' ? 'Voir sur la carte' : 'View on Map'}
+                </span>
+              </button>
             </div>
 
             <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
@@ -309,73 +420,21 @@ export const TimeJourneyView: React.FC = () => {
 
       {/* ===== TAB 2: PAST · PRESENT · FUTURE ERAS ===== */}
       {subTab === 'eras' && (
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {TIME_EPOCHS.map((ep, idx) => {
-            const Icon = ep.realm === 'past' ? ScrollText : ep.realm === 'present' ? Globe2 : Rocket;
-            return (
-              <article
-                key={ep.id}
-                className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 flex flex-col justify-between gap-4 hover:border-[#C9A227]/70 transition-colors"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
-                      <Icon className="w-4 h-4" />
-                      <span>{ep.badge[lang]}</span>
-                    </span>
-                    <span className="text-xs font-mono font-bold text-stone-500 dark:text-stone-400">
-                      {ep.yearDisplay[lang]}
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">
-                    {ep.title[lang]}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                    {ep.summary[lang]}
-                  </p>
-                  <ul className="space-y-1.5 pt-1 text-xs text-stone-600 dark:text-stone-400">
-                    {ep.highlights[lang].map((h) => (
-                      <li key={h}>• {h}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSelectEpoch(idx);
-                    setSubTab('3d');
-                  }}
-                  className="min-h-[42px] px-4 rounded-xl bg-[#046A50] hover:bg-[#035440] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <Box className="w-4 h-4" />
-                  <span>
-                    {lang === 'ar' ? 'استكشاف بمشهد 3D' : lang === 'fr' ? 'Explorer en 3D' : 'Explore in 3D'}
-                  </span>
-                </button>
-              </article>
-            );
-          })}
-        </section>
-      )}
-
-      {/* ===== TAB 3: INTERACTIVE WORLD MAP ===== */}
-      {subTab === 'map' && (
         <section className="space-y-5">
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { id: 'all', ar: 'جميع المواقع', fr: 'Tous les sites', en: 'All Sites' },
-                { id: 'past', ar: 'الماضي والحضارات', fr: 'Passé', en: 'Past' },
-                { id: 'present', ar: 'الحاضر والعالم', fr: 'Présent', en: 'Present' },
-                { id: 'future', ar: 'المستقبل', fr: 'Futur', en: 'Future' },
+                { id: 'all', ar: 'جميع العصور', fr: 'Toutes les époques', en: 'All Eras' },
+                { id: 'past', ar: 'السفر إلى الماضي', fr: 'Passé', en: 'Past' },
+                { id: 'present', ar: 'استكشاف الحاضر', fr: 'Présent', en: 'Present' },
+                { id: 'future', ar: 'رحلة إلى المستقبل', fr: 'Futur', en: 'Future' },
               ] as const
             ).map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setRealmFilter(f.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
                   realmFilter === f.id
                     ? 'bg-[#046A50] text-white border-[#C9A227]'
                     : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
@@ -386,159 +445,172 @@ export const TimeJourneyView: React.FC = () => {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Stylized Emerald & Gold Interactive World Map */}
-            <div className="lg:col-span-8 bg-[#04241B] border border-[#C9A227]/45 rounded-2xl p-3 sm:p-4 overflow-hidden">
-              <svg viewBox="0 0 1000 500" className="w-full h-auto block rounded-xl bg-[#07332A]">
-                {/* Subtle Latitude / Longitude grid */}
-                {[100, 200, 300, 400].map((y) => (
-                  <line key={`lat-${y}`} x1={0} y1={y} x2={1000} y2={y} stroke="rgba(201,162,39,0.14)" strokeWidth={1} />
-                ))}
-                {[200, 400, 600, 800].map((x) => (
-                  <line key={`lon-${x}`} x1={x} y1={0} x2={x} y2={500} stroke="rgba(201,162,39,0.14)" strokeWidth={1} />
-                ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {visibleEpochs.map(({ ep, idx }) => {
+              const Icon = ep.realm === 'past' ? ScrollText : ep.realm === 'present' ? Globe2 : Rocket;
+              return (
+                <article
+                  key={ep.id}
+                  className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 flex flex-col justify-between gap-4 hover:border-[#C9A227]/70 transition-colors"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
+                        <Icon className="w-4 h-4" />
+                        <span>{ep.badge[lang]}</span>
+                      </span>
+                      <span className="text-xs font-mono font-bold text-stone-500 dark:text-stone-400">
+                        {ep.yearDisplay[lang]}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">
+                      {ep.title[lang]}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+                      {ep.summary[lang]}
+                    </p>
+                    <ul className="space-y-1.5 pt-1 text-xs text-stone-600 dark:text-stone-400">
+                      {ep.highlights[lang].map((h) => (
+                        <li key={h}>• {h}</li>
+                      ))}
+                    </ul>
+                  </div>
 
-                {/* Stylized World Continents */}
-                <g fill="#0D5744" stroke="rgba(201,162,39,0.45)" strokeWidth={1.2}>
-                  {/* North America */}
-                  <path d="M90,75 L270,55 L320,120 L295,180 L230,210 L175,185 L130,145 Z" />
-                  {/* South America */}
-                  <path d="M245,245 L335,260 L365,335 L315,435 L268,425 L252,320 Z" />
-                  {/* Europe */}
-                  <path d="M460,65 L580,60 L600,130 L525,148 L468,140 Z" />
-                  {/* Africa */}
-                  <path d="M465,160 L585,158 L628,235 L585,365 L525,380 L488,285 L455,215 Z" />
-                  {/* Asia */}
-                  <path d="M595,62 L855,68 L905,145 L845,235 L730,245 L635,215 L602,140 Z" />
-                  {/* Australia */}
-                  <path d="M775,305 L890,305 L910,385 L815,395 L770,350 Z" />
-                </g>
-
-                {/* Interactive Glowing Pins */}
-                {visibleSites.map((site) => {
-                  const selected = site.id === activeSite.id;
-                  return (
-                    <g
-                      key={site.id}
-                      onClick={() => setSelectedSiteId(site.id)}
-                      className="cursor-pointer"
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectEpoch(idx);
+                        setSubTab('3d');
+                      }}
+                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#046A50] hover:bg-[#035440] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      {selected && (
-                        <circle cx={site.x} cy={site.y} r={18} fill="rgba(243,215,122,0.28)" />
-                      )}
-                      <circle
-                        cx={site.x}
-                        cy={site.y}
-                        r={selected ? 9 : 6.5}
-                        fill={selected ? '#F3D77A' : '#C9A227'}
-                        stroke="#04241B"
-                        strokeWidth={2}
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-
-            {/* Active Site Info Card */}
-            <aside className="lg:col-span-4 bg-white dark:bg-stone-900 border border-[#C9A227]/45 rounded-2xl p-6 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
-                  <MapPin className="w-4 h-4" />
-                  <span>
-                    {activeSite.country[lang]} · {activeSite.yearLabel[lang]}
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100">
-                  {activeSite.name[lang]}
-                </h3>
-                <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
-                  {activeSite.description[lang]}
-                </p>
-                <div className="p-3.5 rounded-xl bg-[#046A50]/10 dark:bg-[#046A50]/25 border border-[#C9A227]/35 text-xs font-medium text-stone-800 dark:text-stone-200">
-                  {activeSite.fact[lang]}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 pt-2 border-t border-stone-100 dark:border-stone-800">
-                {visibleSites.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSelectedSiteId(s.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                      s.id === activeSite.id
-                        ? 'bg-[#046A50] text-white'
-                        : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
-                    }`}
-                  >
-                    {s.country[lang]}
-                  </button>
-                ))}
-              </div>
-            </aside>
+                      <Box className="w-4 h-4" />
+                      <span>
+                        {lang === 'ar' ? 'مشهد 3D' : lang === 'fr' ? 'Scène 3D' : '3D Scene'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRealmFilter(ep.realm);
+                        setSubTab('map');
+                      }}
+                      className="min-h-[42px] px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:border-[#C9A227] transition-colors"
+                    >
+                      <Globe2 className="w-4 h-4" />
+                      <span>{lang === 'ar' ? 'الخريطة' : lang === 'fr' ? 'Carte' : 'Map'}</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* ===== TAB 4: HISTORICAL FIGURES ===== */}
+      {/* ===== TAB 3: REAL-GEOGRAPHY HISTORICAL WORLD MAP ===== */}
+      {subTab === 'map' && (
+        <TimeTravelWorldMap
+          sites={TIME_MAP_SITES}
+          realmFilter={realmFilter}
+          onChangeRealmFilter={setRealmFilter}
+          selectedSiteId={selectedSiteId}
+          onSelectSiteId={setSelectedSiteId}
+          onOpenSceneForRealm={(preset) => {
+            setScenePreset(preset);
+            setSubTab('3d');
+          }}
+        />
+      )}
+
+      {/* ===== TAB 4: SCHOLARS & HISTORICAL FIGURES ===== */}
       {subTab === 'figures' && (
         <section className="space-y-5">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: 'all', ar: 'الجميع', fr: 'Tous', en: 'All' },
-                { id: 'past', ar: 'الماضي والعلماء', fr: 'Passé & savants', en: 'Past Scholars' },
-                { id: 'present', ar: 'الحاضر', fr: 'Présent', en: 'Present' },
-                { id: 'future', ar: 'المستقبل', fr: 'Futur', en: 'Future' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setRealmFilter(f.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
-                  realmFilter === f.id
-                    ? 'bg-[#046A50] text-white border-[#C9A227]'
-                    : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
-                }`}
-              >
-                {f[lang]}
-              </button>
-            ))}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'all', ar: 'الجميع', fr: 'Tous', en: 'All' },
+                  { id: 'past', ar: 'الماضي والعلماء', fr: 'Passé & savants', en: 'Past Scholars' },
+                  { id: 'present', ar: 'الحاضر', fr: 'Présent', en: 'Present' },
+                  { id: 'future', ar: 'المستقبل', fr: 'Futur', en: 'Future' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setRealmFilter(f.id)}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                    realmFilter === f.id
+                      ? 'bg-[#046A50] text-white border-[#C9A227]'
+                      : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                  }`}
+                >
+                  {f[lang]}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-stone-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={figureSearch}
+                onChange={(e) => setFigureSearch(e.target.value)}
+                placeholder={
+                  lang === 'ar'
+                    ? 'ابحث عن عالم أو تخصص...'
+                    : lang === 'fr'
+                      ? 'Rechercher un savant...'
+                      : 'Search scholars or field...'
+                }
+                className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#046A50]"
+              />
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {visibleFigures.map((fig) => (
-              <article
-                key={fig.id}
-                className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-[#C9A227]/60 transition-colors"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#046A50] dark:text-[#F3D77A]">
-                    <span>{fig.field[lang]}</span>
-                    <span className="font-mono text-stone-500">{fig.years}</span>
+          {visibleFigures.length === 0 ? (
+            <div className="py-10 text-center text-sm text-stone-500 dark:text-stone-400 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl">
+              {lang === 'ar'
+                ? 'لا توجد شخصيات مطابقة لبحثك.'
+                : lang === 'fr'
+                  ? 'Aucune figure trouvée.'
+                  : 'No matching historical figures found.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {visibleFigures.map((fig) => (
+                <article
+                  key={fig.id}
+                  className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-[#C9A227]/60 transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-[#046A50] dark:text-[#F3D77A]">
+                      <span>{fig.field[lang]}</span>
+                      <span className="font-mono text-stone-500">{fig.years}</span>
+                    </div>
+                    <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                      {fig.name[lang]}
+                    </h3>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {fig.origin[lang]}
+                    </div>
+                    <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+                      {fig.bio[lang]}
+                    </p>
                   </div>
-                  <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
-                    {fig.name[lang]}
-                  </h3>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                    {fig.origin[lang]}
+                  <div className="pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[11px] font-semibold text-[#046A50] dark:text-[#C9A227]">
+                    {fig.legacy[lang]}
                   </div>
-                  <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-                    {fig.bio[lang]}
-                  </p>
-                </div>
-                <div className="pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[11px] font-semibold text-[#046A50] dark:text-[#C9A227]">
-                  {fig.legacy[lang]}
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
-      {/* ===== TAB 5: ERA QUIZZES & CHALLENGES ===== */}
+      {/* ===== TAB 5: ERA QUIZZES & CONTESTS ===== */}
       {subTab === 'quiz' && (
         <section className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -565,13 +637,30 @@ export const TimeJourneyView: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
-              <Trophy className="w-4 h-4" />
-              <span>
-                {lang === 'ar' ? 'أفضل نتيجة:' : 'Best:'} {formatNumber(bestScore)}%
+            <div className="flex items-center gap-3 text-xs font-bold text-[#046A50] dark:text-[#F3D77A]">
+              {streak > 1 && (
+                <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/50 text-[#6B3E0C] dark:text-amber-200">
+                  {lang === 'ar' ? `سلسلة: ${formatNumber(streak)}` : `Streak: ${formatNumber(streak)}`}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <Trophy className="w-4 h-4" />
+                <span>
+                  {lang === 'ar' ? 'أفضل نتيجة:' : lang === 'fr' ? 'Meilleur score :' : 'Best:'}{' '}
+                  {formatNumber(bestScore)}%
+                </span>
               </span>
             </div>
           </div>
+
+          {!finished && (
+            <div className="w-full h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#046A50] to-[#C9A227] transition-all duration-300"
+                style={{ width: `${quizProgressPct}%` }}
+              />
+            </div>
+          )}
 
           {finished ? (
             <div className="py-8 text-center space-y-4">
@@ -591,7 +680,7 @@ export const TimeJourneyView: React.FC = () => {
                 onClick={() => resetQuiz(quizRealm)}
                 className="min-h-[44px] px-6 rounded-xl bg-[#046A50] hover:bg-[#035440] text-white text-sm font-bold"
               >
-                {lang === 'ar' ? 'إعادة التحدي' : 'Try Again'}
+                {lang === 'ar' ? 'إعادة التحدي' : lang === 'fr' ? 'Recommencer' : 'Try Again'}
               </button>
             </div>
           ) : (
@@ -601,7 +690,8 @@ export const TimeJourneyView: React.FC = () => {
                   {formatNumber(quizIdx + 1)} / {formatNumber(quizPool.length)}
                 </span>
                 <span>
-                  {lang === 'ar' ? 'النقاط:' : 'Score:'} {formatNumber(score)}
+                  {lang === 'ar' ? 'النقاط:' : lang === 'fr' ? 'Score :' : 'Score:'}{' '}
+                  {formatNumber(score)}
                 </span>
               </div>
 
@@ -645,8 +735,8 @@ export const TimeJourneyView: React.FC = () => {
                     className="min-h-[40px] px-5 rounded-xl bg-[#046A50] text-white text-xs font-bold shrink-0"
                   >
                     {quizIdx + 1 < quizPool.length
-                      ? lang === 'ar' ? 'السؤال التالي' : 'Next'
-                      : lang === 'ar' ? 'عرض النتيجة' : 'Finish'}
+                      ? lang === 'ar' ? 'السؤال التالي' : lang === 'fr' ? 'Suivant' : 'Next'
+                      : lang === 'ar' ? 'عرض النتيجة' : lang === 'fr' ? 'Résultat' : 'Finish'}
                   </button>
                 </div>
               )}
@@ -654,6 +744,12 @@ export const TimeJourneyView: React.FC = () => {
           )}
         </section>
       )}
+
+      {/* ===== TAB 6: ISLAMIC HISTORY, LEADERS & BATTLES ===== */}
+      {subTab === 'islamic_history' && <IslamicHistoryView />}
+
+      {/* ===== TAB 7: HADITH JOURNEYS ATLAS ===== */}
+      {subTab === 'journeys' && <HadithJourneysMapView />}
     </div>
   );
 };

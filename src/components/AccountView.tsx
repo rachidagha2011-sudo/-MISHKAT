@@ -128,6 +128,11 @@ export const AccountView: React.FC<AccountViewProps> = ({
       language: lang,
       relatives,
       contactLogs: logs,
+      localData: Object.fromEntries(
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith('silat_') || k.startsWith('mishkat_'))
+          .map((k) => [k, localStorage.getItem(k)])
+      ),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

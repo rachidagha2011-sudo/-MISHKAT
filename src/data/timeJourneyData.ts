@@ -262,9 +262,9 @@ export const TIME_EPOCHS: TimeEpoch[] = [
 export interface TimeMapSite {
   id: string;
   era: TimeRealm;
-  /** Equirectangular SVG coordinates inside viewBox 0 0 1000 500 */
-  x: number;
-  y: number;
+  /** Real geographic WGS84 coordinates */
+  lat: number;
+  lng: number;
   yearLabel: Record<Language, string>;
   name: Record<Language, string>;
   country: Record<Language, string>;
@@ -276,8 +276,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'fez-qarawiyyin',
     era: 'past',
-    x: 486,
-    y: 158,
+    lat: 34.06,
+    lng: -4.97,
     yearLabel: { ar: '٨٥٩ م', fr: '859', en: '859 CE' },
     name: { ar: 'جامعة القرويين · فاس', fr: 'Al-Qarawiyyin · Fès', en: 'Al-Qarawiyyin · Fez' },
     country: { ar: 'المغرب', fr: 'Maroc', en: 'Morocco' },
@@ -295,8 +295,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'cordoba',
     era: 'past',
-    x: 486,
-    y: 138,
+    lat: 37.88,
+    lng: -4.77,
     yearLabel: { ar: '٧٨٥ م', fr: '785', en: '785 CE' },
     name: { ar: 'قرطبة والأندلس', fr: 'Cordoue · Al-Andalus', en: 'Córdoba · Al-Andalus' },
     country: { ar: 'إسبانيا', fr: 'Espagne', en: 'Spain' },
@@ -314,8 +314,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'giza',
     era: 'past',
-    x: 586,
-    y: 168,
+    lat: 29.98,
+    lng: 31.13,
     yearLabel: { ar: '٢٥٦٠ ق.م', fr: '2560 av. J.-C.', en: '2560 BCE' },
     name: { ar: 'أهرامات الجيزة', fr: 'Pyramides de Gizeh', en: 'Pyramids of Giza' },
     country: { ar: 'مصر', fr: 'Égypte', en: 'Egypt' },
@@ -333,8 +333,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'makkah',
     era: 'past',
-    x: 610,
-    y: 192,
+    lat: 21.42,
+    lng: 39.83,
     yearLabel: { ar: 'تاريخ عريق', fr: 'Histoire sacrée', en: 'Timeless Heritage' },
     name: { ar: 'مكة المكرمة والكعبة المشرفة', fr: 'La Mecque & la Kaaba', en: 'Makkah & the Kaaba' },
     country: { ar: 'المملكة العربية السعودية', fr: 'Arabie saoudite', en: 'Saudi Arabia' },
@@ -352,8 +352,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'al-quds',
     era: 'past',
-    x: 598,
-    y: 162,
+    lat: 31.78,
+    lng: 35.23,
     yearLabel: { ar: 'أرض الأنبياء', fr: 'Terre des Prophètes', en: 'City of Prophets' },
     name: { ar: 'القدس · المسجد الأقصى', fr: 'Jérusalem · Al-Aqsa', en: 'Jerusalem · Al-Aqsa' },
     country: { ar: 'فلسطين', fr: 'Palestine', en: 'Palestine' },
@@ -371,8 +371,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'baghdad',
     era: 'past',
-    x: 622,
-    y: 158,
+    lat: 33.31,
+    lng: 44.36,
     yearLabel: { ar: '٨٣٠ م', fr: '830', en: '830 CE' },
     name: { ar: 'بغداد · بيت الحكمة', fr: 'Bagdad · Maison de la Sagesse', en: 'Baghdad · House of Wisdom' },
     country: { ar: 'العراق', fr: 'Irak', en: 'Iraq' },
@@ -390,8 +390,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'agra-taj',
     era: 'present',
-    x: 716,
-    y: 175,
+    lat: 27.17,
+    lng: 78.04,
     yearLabel: { ar: '١٦٥٣ م · اليوم', fr: '1653 · Présent', en: '1653 · Present' },
     name: { ar: 'تاج محل · آغرا', fr: 'Taj Mahal · Agra', en: 'Taj Mahal · Agra' },
     country: { ar: 'الهند', fr: 'Inde', en: 'India' },
@@ -409,8 +409,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'tokyo',
     era: 'present',
-    x: 882,
-    y: 148,
+    lat: 35.68,
+    lng: 139.65,
     yearLabel: { ar: '٢٠٢٦ م', fr: '2026', en: '2026 CE' },
     name: { ar: 'طوكيو · عاصمة الابتكار', fr: 'Tokyo · Cité d’innovation', en: 'Tokyo · Innovation Hub' },
     country: { ar: 'اليابان', fr: 'Japon', en: 'Japan' },
@@ -428,8 +428,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'new-york',
     era: 'present',
-    x: 294,
-    y: 138,
+    lat: 40.71,
+    lng: -74.01,
     yearLabel: { ar: '٢٠٢٦ م', fr: '2026', en: '2026 CE' },
     name: { ar: 'نيويورك · ملتقى الثقافات', fr: 'New York · Carrefour mondial', en: 'New York · Global Crossroads' },
     country: { ar: 'الولايات المتحدة', fr: 'États-Unis', en: 'United States' },
@@ -447,8 +447,8 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
   {
     id: 'future-oasis',
     era: 'future',
-    x: 540,
-    y: 230,
+    lat: 24.45,
+    lng: 54.37,
     yearLabel: { ar: '٢١٥٠ م', fr: '2150', en: '2150 CE' },
     name: { ar: 'مدينة الواحة الخضراء المستقبلية', fr: 'Cité Oasis Verte 2150', en: 'Green Oasis City 2150' },
     country: { ar: 'تصور علمي مستقبلي', fr: 'Vision scientifique', en: 'Future Vision' },
@@ -461,6 +461,63 @@ export const TIME_MAP_SITES: TimeMapSite[] = [
       ar: 'تعتمد على الطاقة الشمسية وتحلية المياه النظيفة بالكامل.',
       fr: 'Fonctionne entièrement à l’énergie propre et à l’eau recyclée.',
       en: 'Runs entirely on clean solar power and closed-loop water recycling.',
+    },
+  },
+  {
+    id: 'istanbul',
+    era: 'past',
+    lat: 41.01,
+    lng: 28.97,
+    yearLabel: { ar: '١٤٥٣ م', fr: '1453', en: '1453 CE' },
+    name: { ar: 'إسطنبول · ملتقى القارتين', fr: 'Istanbul · Pont des continents', en: 'Istanbul · Bridge of Continents' },
+    country: { ar: 'تركيا', fr: 'Turquie', en: 'Turkey' },
+    description: {
+      ar: 'حاضرة تاريخية عظيمة تصل آسيا بأوروبا، اشتهرت بروائع العمارة العثمانية والمكتبات والمدارس العلمية.',
+      fr: 'Carrefour historique entre l’Asie et l’Europe, célèbre pour son architecture et ses bibliothèques.',
+      en: 'A storied capital uniting Asia and Europe, celebrated for grand domes, mosques, and scholarly academies.',
+    },
+    fact: {
+      ar: 'صمّم المعماري سنان فيها مئات الجوامع والجسور والمدارس.',
+      fr: 'L’architecte Sinan y bâtit des centaines de chefs-d’œuvre.',
+      en: 'Master architect Sinan designed hundreds of enduring landmarks across the city.',
+    },
+  },
+  {
+    id: 'samarkand',
+    era: 'past',
+    lat: 39.65,
+    lng: 66.96,
+    yearLabel: { ar: '١٤٢٠ م', fr: '1420', en: '1420 CE' },
+    name: { ar: 'سمرقند · رصد الفلك وطريق الحرير', fr: 'Samarcande · Route de la Soie', en: 'Samarkand · Silk Road' },
+    country: { ar: 'أوزبكستان', fr: 'Ouzbékistan', en: 'Uzbekistan' },
+    description: {
+      ar: 'لؤلؤة طريق الحرير ومركز فلكي عالمي احتضن مرصد أولوغ بيك ومدارس الفسيفساء الزرقاء.',
+      fr: 'Perle de la Route de la Soie, célèbre pour l’observatoire d’Oulough Beg et ses dômes turquoise.',
+      en: 'Jewel of the Silk Road, renowned for Ulugh Beg’s astronomical observatory and turquoise tilework.',
+    },
+    fact: {
+      ar: 'قاس علماؤها طول السنة الشمسية بدقة مذهلة قبل التلسكوبات.',
+      fr: 'Ses astronomes mesurèrent l’année solaire avec une précision remarquable.',
+      en: 'Its astronomers measured the solar year with remarkable accuracy prior to telescopes.',
+    },
+  },
+  {
+    id: 'timbuktu',
+    era: 'past',
+    lat: 16.77,
+    lng: -3.01,
+    yearLabel: { ar: '١٣٢٧ م', fr: '1327', en: '1327 CE' },
+    name: { ar: 'تمبكتو · خزانة المخطوطات', fr: 'Tombouctou · Cité des manuscrits', en: 'Timbuktu · City of Manuscripts' },
+    country: { ar: 'مالي', fr: 'Mali', en: 'Mali' },
+    description: {
+      ar: 'منارة علمية أفريقية كبرى ضمّت جامعة سنكوري ومئات الآلاف من المخطوطات في الفقه والفلك والطب.',
+      fr: 'Grand centre universitaire africain abritant l’université de Sankoré et des milliers de manuscrits.',
+      en: 'A famed African seat of learning home to Sankoré University and vast libraries of manuscripts.',
+    },
+    fact: {
+      ar: 'تجاوز عدد مخطوطاتها المحفوظة مئات الآلاف في مختلف العلوم.',
+      fr: 'Plusieurs centaines de milliers de manuscrits y furent préservés.',
+      en: 'Hundreds of thousands of historic manuscripts covering law, science, and astronomy survive there.',
     },
   },
 ];
@@ -791,6 +848,86 @@ export const TIME_JOURNEY_QUIZZES: TimeQuizQuestion[] = [
       ar: 'تعمل الحدائق العمودية على تحسين جودة الهواء وتقليل الحرارة وإضفاء الجمال الطبيعي.',
       fr: 'Ils améliorent la qualité de l’air et réduisent la chaleur urbaine.',
       en: 'They improve air quality, cool buildings naturally, and bring serene nature indoors.',
+    },
+  },
+  {
+    id: 'tj9',
+    era: 'past',
+    question: {
+      ar: 'أي مدينة أفريقية اشتهرت بجامعة سنكوري ومئات الآلاف من المخطوطات؟',
+      fr: 'Quelle cité africaine est célèbre pour l’université de Sankoré et ses manuscrits ?',
+      en: 'Which African city became famous for Sankoré University and vast manuscript libraries?',
+    },
+    options: {
+      ar: ['تمبكتو', 'طوكيو', 'لندن', 'قرطبة'],
+      fr: ['Tombouctou', 'Tokyo', 'Londres', 'Cordoue'],
+      en: ['Timbuktu', 'Tokyo', 'London', 'Córdoba'],
+    },
+    correctIndex: 0,
+    explanation: {
+      ar: 'كانت تمبكتو في مالي من أعظم مراكز العلم والمخطوطات في غرب أفريقيا.',
+      fr: 'Tombouctou au Mali fut un phare scientifique majeur en Afrique.',
+      en: 'Timbuktu in Mali stood as a premier West African center of scholarship.',
+    },
+  },
+  {
+    id: 'tj10',
+    era: 'past',
+    question: {
+      ar: 'ما الأداة الفلكية التي برعت مريم الإسطرلابي في صناعتها لتحديد المواقيت والقبلة؟',
+      fr: 'Quel instrument astronomique Mariam al-Asturlabi excellait-elle à fabriquer ?',
+      en: 'Which astronomical instrument did Mariam al-Asturlabi master crafting?',
+    },
+    options: {
+      ar: ['الإسطرلاب', 'القطار', 'الطباعة', 'البوصلة الرقمية'],
+      fr: ['L’astrolabe', 'Le train', 'L’imprimerie', 'Le GPS'],
+      en: ['The astrolabe', 'The locomotive', 'Printing press', 'Digital GPS'],
+    },
+    correctIndex: 0,
+    explanation: {
+      ar: 'ساعد الإسطرلاب المسافرين والفلكيين على تحديد أوقات الصلاة واتجاه القبلة ومواقع النجوم.',
+      fr: 'L’astrolabe guidait les voyageurs, les heures de prière et la Qibla.',
+      en: 'The astrolabe helped determine prayer times, Qibla direction, and star positions.',
+    },
+  },
+  {
+    id: 'tj11',
+    era: 'present',
+    question: {
+      ar: 'أي رحّالة مغربي دوّن رحلاته التي تجاوزت ١١٧ ألف كيلومتر عبر القارات الثلاث؟',
+      fr: 'Quel voyageur marocain a parcouru plus de 117 000 km à travers trois continents ?',
+      en: 'Which Moroccan traveler documented journeys spanning over 117,000 km across three continents?',
+    },
+    options: {
+      ar: ['ابن بطوطة', 'ابن سينا', 'أحمد شوقي', 'الإدريسي'],
+      fr: ['Ibn Battuta', 'Ibn Sina', 'Al-Kindi', 'Al-Idrisi'],
+      en: ['Ibn Battuta', 'Ibn Sina', 'Al-Kindi', 'Al-Idrisi'],
+    },
+    correctIndex: 0,
+    explanation: {
+      ar: 'انطلق ابن بطوطة من طنجة عام ١٣٢٥ م وكتب رحلته الشهيرة «تحفة النظار».',
+      fr: 'Parti de Tanger en 1325, Ibn Battuta nous a légué sa célèbre Rihla.',
+      en: 'Setting out from Tangier in 1325 CE, Ibn Battuta left his renowned Rihla travelogue.',
+    },
+  },
+  {
+    id: 'tj12',
+    era: 'future',
+    question: {
+      ar: 'ما القيمة الأساسية التي يجب أن تصاحب التطور العلمي في المستقبل؟',
+      fr: 'Quelle valeur essentielle doit accompagner le progrès scientifique du futur ?',
+      en: 'Which core principle should guide scientific innovation in the future?',
+    },
+    options: {
+      ar: ['الأخلاق وحفظ الأرض وخدمة الإنسان', 'التسابق دون ضوابط', 'إهمال البيئة', 'احتكار المعرفة'],
+      fr: ['L’éthique et la protection de la Terre', 'La course sans limites', 'Négliger la nature', 'Fermer le savoir'],
+      en: ['Ethics, stewardship & serving humanity', 'Unchecked rivalry', 'Ignoring nature', 'Hoarding knowledge'],
+    },
+    correctIndex: 0,
+    explanation: {
+      ar: 'العلم النافع المقترن بالأخلاق وحسن عمارة الأرض هو طريق المستقبل المشرق.',
+      fr: 'La science guidée par l’éthique protège l’humanité et la planète.',
+      en: 'Beneficial knowledge anchored in ethics builds a sustainable, dignified future.',
     },
   },
 ];

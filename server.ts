@@ -12,7 +12,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD =
+  process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start';
 
 // Dedicated Gemini audio client using v1beta for gemini-3.8-flash-lite-tts
 let audioAi: GoogleGenAI | null = null;
@@ -355,6 +356,32 @@ async function fetchStandardMp3Audio(
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // Per-IP, per-route in-memory rate limiting
+  app.set('trust proxy', 1);
+  const hits = new Map<string, { count: number; reset: number }>();
+  const rateLimit =
+    (max: number): express.RequestHandler =>
+    (req, res, next) => {
+      const now = Date.now();
+      if (hits.size > 5000) {
+        for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+      }
+      const key = `${req.baseUrl || req.path}:${req.ip}`;
+      let h = hits.get(key);
+      if (!h || h.reset < now) {
+        h = { count: 0, reset: now + 60_000 };
+        hits.set(key, h);
+      }
+      if (++h.count > max) {
+        res.setHeader('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
+        res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+        return;
+      }
+      next();
+    };
+  app.use('/api/tts', rateLimit(30));
+  app.use('/api/assistant', rateLimit(10));
 
   app.post('/api/tts', async (req, res) => {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
